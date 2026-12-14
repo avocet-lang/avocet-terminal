@@ -1,0 +1,19 @@
+[package]
+name = "avocet-console"
+version = "0.1.0"
+edition = "2026"
+exports = [
+    "error",
+    "geometry",
+    "style",
+    "terminal",
+    "cursor",
+    "event",
+    "clipboard",
+    "tui.layout",
+    "tui.buffer",
+    "tui.widget",
+    "tui.app",
+]
+
+[dependencies]

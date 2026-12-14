@@ -1,0 +1,44 @@
+// High-level TUI application runtime (MVU and immediate rendering modes).
+use error
+use event
+use geometry
+use tui.buffer as buffer
+use tui.widget as widget
+
+pub enum Transition<State> {
+    Continue(State)
+    Exit(State)
+}
+
+pub struct AppConfig {
+    pub alternate_screen: bool = true
+    pub mouse_capture: bool = true
+    pub bracketed_paste: bool = true
+    pub focus_events: bool = false
+    pub enhanced_keyboard: bool = false
+    pub tick_rate_ms: i64 = 16
+    invariant tick_rate_ms > 0
+}
+
+pub struct App<State, Msg> {
+    pub init: State
+    pub update: fn(State, Msg) -> Transition<State>
+    pub view: fn(State) -> widget.Node<Msg>
+    pub map_event: fn(event.Event) -> Msg?
+    pub on_tick: (fn() -> Msg)? = none
+    pub config: AppConfig = AppConfig {}
+}
+
+pub struct Frame {
+    pub area: geometry.Rect
+    pub buffer: buffer.Buffer
+    pub cursor: geometry.Position? = none
+}
+
+pub extern fn run<State, Msg>(app: App<State, Msg>) -> Result<State, error.ConsoleError>
+
+pub extern async fn run_async<State, Msg>(app: App<State, Msg>) -> Result<State, error.ConsoleError>
+
+pub extern fn run_immediate<State>(initial: State, config: AppConfig, draw: fn(State, Frame) -> Frame, on_event: fn(State, event.Event) -> Transition<State>) -> Result<State, error.ConsoleError>
+
+pub extern async fn run_immediate_async<State>(initial: State, config: AppConfig, draw: fn(State, Frame) -> Frame, on_event: fn(State, event.Event) -> Transition<State>) -> Result<State, error.ConsoleError>

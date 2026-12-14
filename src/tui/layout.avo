@@ -1,0 +1,36 @@
+// Constraint-based 2D layout engine for TUI regions.
+use geometry
+
+pub enum Direction {
+    Horizontal
+    Vertical
+}
+
+pub enum Constraint {
+    Fixed(i64)
+    Percentage(i64)
+    Min(i64)
+    Max(i64)
+    Ratio(i64, i64)
+    Fill(i64)
+}
+
+pub struct Layout {
+    pub direction: Direction = Direction.Vertical
+    pub constraints: [Constraint] = []
+    pub margin: geometry.Margin = geometry.Margin {}
+    pub spacing: i64 = 0
+    invariant spacing >= 0
+}
+
+pub extern fn split(layout: Layout, area: geometry.Rect) -> [geometry.Rect]
+
+pub extern fn split_horizontal(constraints: [Constraint], area: geometry.Rect, spacing: i64 = 0) -> [geometry.Rect]
+    requires spacing >= 0
+
+pub extern fn split_vertical(constraints: [Constraint], area: geometry.Rect, spacing: i64 = 0) -> [geometry.Rect]
+    requires spacing >= 0
+
+pub extern fn inner(area: geometry.Rect, padding: geometry.Padding) -> geometry.Rect
+
+pub extern fn center(area: geometry.Rect, width: Constraint, height: Constraint) -> geometry.Rect

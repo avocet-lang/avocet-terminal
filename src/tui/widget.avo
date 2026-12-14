@@ -1,0 +1,217 @@
+// Declarative TUI widget models, focus/hit-testing, and Node<Msg> tree builders.
+use geometry
+use style
+use tui.buffer as buffer
+use tui.layout as layout
+
+pub enum BorderStyle {
+    Plain
+    Rounded
+    Double
+    Thick
+    Ascii
+    Borderless
+}
+
+pub enum WrapMode {
+    NoWrap
+    Word
+    Char
+}
+
+pub struct FocusId {
+    pub id: str
+}
+
+pub struct FocusOrder {
+    pub ids: [FocusId] = []
+    pub active: FocusId? = none
+}
+
+pub struct HitRegion {
+    pub id: FocusId
+    pub area: geometry.Rect
+}
+
+pub struct RenderResult {
+    pub hits: [HitRegion] = []
+    pub cursor: geometry.Position? = none
+}
+
+pub struct Block {
+    pub title: str? = none
+    pub title_alignment: geometry.Alignment = geometry.Alignment.Left
+    pub border: BorderStyle = BorderStyle.Plain
+    pub border_style: style.Style = style.Style {}
+    pub padding: geometry.Padding = geometry.Padding {}
+    pub style: style.Style = style.Style {}
+}
+
+pub struct Paragraph {
+    pub text: str
+    pub style: style.Style = style.Style {}
+    pub alignment: geometry.Alignment = geometry.Alignment.Left
+    pub wrap: WrapMode = WrapMode.Word
+    pub scroll_offset: i64 = 0
+    invariant scroll_offset >= 0
+}
+
+pub struct ListItem {
+    pub text: str
+    pub style: style.Style = style.Style {}
+}
+
+pub struct ListState {
+    pub selected: i64? = none
+    pub scroll_offset: i64 = 0
+    invariant scroll_offset >= 0
+}
+
+pub struct TableColumn {
+    pub header: str
+    pub constraint: layout.Constraint
+    pub alignment: geometry.Alignment = geometry.Alignment.Left
+}
+
+pub struct TableRow {
+    pub cells: [str]
+    pub style: style.Style = style.Style {}
+}
+
+pub struct TableState {
+    pub selected_row: i64? = none
+    pub scroll_offset: i64 = 0
+    invariant scroll_offset >= 0
+}
+
+pub struct TextInputState {
+    pub value: str = ""
+    pub cursor: i64 = 0
+    pub placeholder: str = ""
+    pub focused: bool = false
+    pub selection_start: i64? = none
+    invariant cursor >= 0
+}
+
+pub struct Gauge {
+    pub ratio: f64 = 0.0
+    pub label: str? = none
+    pub bar_style: style.Style = style.Style {}
+    pub track_style: style.Style = style.Style {}
+    invariant ratio >= 0.0 and ratio <= 1.0
+}
+
+pub struct Tabs {
+    pub titles: [str]
+    pub selected: i64 = 0
+    pub style: style.Style = style.Style {}
+    pub highlight_style: style.Style = style.Style {}
+    invariant selected >= 0
+}
+
+pub struct Modal {
+    pub title: str? = none
+    pub width: layout.Constraint = layout.Constraint.Percentage(60)
+    pub height: layout.Constraint = layout.Constraint.Percentage(50)
+    pub backdrop_style: style.Style = style.Style {}
+}
+
+pub enum Node<Msg> {
+    Empty
+    Spacer(i64)
+    Text(str, style.Style)
+    Paragraph(Paragraph)
+    Focusable(FocusId, [Node<Msg>])
+    Block(Block, [Node<Msg>])
+    Padding(geometry.Padding, [Node<Msg>])
+    Column(layout.Layout, [Node<Msg>])
+    Row(layout.Layout, [Node<Msg>])
+    List([ListItem], ListState, style.Style)
+    Table([TableColumn], [TableRow], TableState, style.Style)
+    TextInput(TextInputState, style.Style, (fn(str) -> Msg)?)
+    Button(str, Msg, style.Style, bool)
+    Checkbox(str, bool, Msg, style.Style)
+    Gauge(Gauge)
+    Tabs(Tabs, (fn(i64) -> Msg)?)
+    Modal(Modal, [Node<Msg>])
+}
+
+// Declarative node constructors
+pub extern fn empty<Msg>() -> Node<Msg>
+
+pub extern fn spacer<Msg>(weight: i64 = 1) -> Node<Msg>
+    requires weight >= 0
+
+pub extern fn text<Msg>(content: str) -> Node<Msg>
+
+pub extern fn styled_text<Msg>(content: str, s: style.Style) -> Node<Msg>
+
+pub extern fn paragraph<Msg>(spec: Paragraph) -> Node<Msg>
+
+pub extern fn focusable<Msg>(id: FocusId, child: Node<Msg>) -> Node<Msg>
+
+pub extern fn block<Msg>(title: str?, child: Node<Msg>) -> Node<Msg>
+
+pub extern fn block_with<Msg>(spec: Block, children: [Node<Msg>]) -> Node<Msg>
+
+pub extern fn padding<Msg>(pad: geometry.Padding, child: Node<Msg>) -> Node<Msg>
+
+pub extern fn column<Msg>(children: [Node<Msg>]) -> Node<Msg>
+
+pub extern fn column_with<Msg>(spec: layout.Layout, children: [Node<Msg>]) -> Node<Msg>
+
+pub extern fn row<Msg>(children: [Node<Msg>]) -> Node<Msg>
+
+pub extern fn row_with<Msg>(spec: layout.Layout, children: [Node<Msg>]) -> Node<Msg>
+
+pub extern fn list<Msg>(items: [ListItem], state: ListState, highlight_style: style.Style = style.Style {}) -> Node<Msg>
+
+pub extern fn table<Msg>(columns: [TableColumn], rows: [TableRow], state: TableState, highlight_style: style.Style = style.Style {}) -> Node<Msg>
+
+pub extern fn text_input<Msg>(state: TextInputState, on_change: (fn(str) -> Msg)? = none, s: style.Style = style.Style {}) -> Node<Msg>
+
+pub extern fn button<Msg>(label: str, on_press: Msg, focused: bool = false, s: style.Style = style.Style {}) -> Node<Msg>
+
+pub extern fn checkbox<Msg>(label: str, checked: bool, on_toggle: Msg, s: style.Style = style.Style {}) -> Node<Msg>
+
+pub extern fn gauge<Msg>(spec: Gauge) -> Node<Msg>
+
+pub extern fn tabs<Msg>(spec: Tabs, on_select: (fn(i64) -> Msg)? = none) -> Node<Msg>
+
+pub extern fn modal<Msg>(spec: Modal, child: Node<Msg>) -> Node<Msg>
+
+// Focus, hit testing & widget state helpers
+pub extern fn focus_next(order: FocusOrder) -> FocusOrder
+
+pub extern fn focus_prev(order: FocusOrder) -> FocusOrder
+
+pub extern fn focus_set(order: FocusOrder, id: FocusId) -> FocusOrder
+
+pub extern fn hit_test(hits: [HitRegion], pos: geometry.Position) -> FocusId?
+
+pub extern fn list_select_next(state: ListState, item_count: i64) -> ListState
+    requires item_count >= 0
+
+pub extern fn list_select_prev(state: ListState, item_count: i64) -> ListState
+    requires item_count >= 0
+
+pub extern fn table_select_next(state: TableState, row_count: i64) -> TableState
+    requires row_count >= 0
+
+pub extern fn table_select_prev(state: TableState, row_count: i64) -> TableState
+    requires row_count >= 0
+
+pub extern fn text_input_insert(state: TextInputState, text: str) -> TextInputState
+
+pub extern fn text_input_backspace(state: TextInputState) -> TextInputState
+
+pub extern fn text_input_delete(state: TextInputState) -> TextInputState
+
+pub extern fn text_input_move_left(state: TextInputState) -> TextInputState
+
+pub extern fn text_input_move_right(state: TextInputState) -> TextInputState
+
+pub extern fn text_input_selected_text(state: TextInputState) -> str?
+
+// Rendering
+pub extern fn render_node<Msg>(buf: mut buffer.Buffer, area: geometry.Rect, node: Node<Msg>) -> RenderResult

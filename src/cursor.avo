@@ -1,0 +1,63 @@
+// Cursor movement, visibility, shape, and position queries.
+use error
+use geometry
+use terminal
+
+pub enum CursorShape {
+    Default
+    Block
+    BlinkingBlock
+    Underline
+    BlinkingUnderline
+    Bar
+    BlinkingBar
+}
+
+pub struct CursorState {
+    pub position: geometry.Position = geometry.Position {}
+    pub visible: bool = true
+    pub shape: CursorShape = CursorShape.Default
+}
+
+pub extern fn move_to(term: mut terminal.Terminal, col: i64, row: i64) -> Result<(), error.ConsoleError>
+    requires col >= 0 and row >= 0
+
+pub extern fn move_to_pos(term: mut terminal.Terminal, pos: geometry.Position) -> Result<(), error.ConsoleError>
+
+pub extern fn move_up(term: mut terminal.Terminal, rows: i64) -> Result<(), error.ConsoleError>
+    requires rows >= 0
+
+pub extern fn move_down(term: mut terminal.Terminal, rows: i64) -> Result<(), error.ConsoleError>
+    requires rows >= 0
+
+pub extern fn move_left(term: mut terminal.Terminal, cols: i64) -> Result<(), error.ConsoleError>
+    requires cols >= 0
+
+pub extern fn move_right(term: mut terminal.Terminal, cols: i64) -> Result<(), error.ConsoleError>
+    requires cols >= 0
+
+pub extern fn move_to_column(term: mut terminal.Terminal, col: i64) -> Result<(), error.ConsoleError>
+    requires col >= 0
+
+pub extern fn move_to_row(term: mut terminal.Terminal, row: i64) -> Result<(), error.ConsoleError>
+    requires row >= 0
+
+pub extern fn move_to_next_line(term: mut terminal.Terminal, lines: i64) -> Result<(), error.ConsoleError>
+    requires lines >= 0
+
+pub extern fn move_to_prev_line(term: mut terminal.Terminal, lines: i64) -> Result<(), error.ConsoleError>
+    requires lines >= 0
+
+pub extern fn position(term: mut terminal.Terminal) -> Result<geometry.Position, error.ConsoleError>
+
+pub extern fn state(term: mut terminal.Terminal) -> Result<CursorState, error.ConsoleError>
+
+pub extern fn show(term: mut terminal.Terminal) -> Result<(), error.ConsoleError>
+
+pub extern fn hide(term: mut terminal.Terminal) -> Result<(), error.ConsoleError>
+
+pub extern fn set_shape(term: mut terminal.Terminal, shape: CursorShape) -> Result<(), error.ConsoleError>
+
+pub extern fn save(term: mut terminal.Terminal) -> Result<(), error.ConsoleError>
+
+pub extern fn restore(term: mut terminal.Terminal) -> Result<(), error.ConsoleError>

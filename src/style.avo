@@ -1,0 +1,84 @@
+// Foreground/background colors and text style attributes.
+pub enum Color {
+    Reset
+    Black
+    Red
+    Green
+    Yellow
+    Blue
+    Magenta
+    Cyan
+    White
+    BrightBlack
+    BrightRed
+    BrightGreen
+    BrightYellow
+    BrightBlue
+    BrightMagenta
+    BrightCyan
+    BrightWhite
+    Ansi256(u8)
+    Rgb(u8, u8, u8)
+}
+
+pub struct Modifiers {
+    pub bold: bool = false
+    pub dim: bool = false
+    pub italic: bool = false
+    pub underline: bool = false
+    pub blink: bool = false
+    pub reverse: bool = false
+    pub hidden: bool = false
+    pub strikethrough: bool = false
+}
+
+pub struct Style {
+    pub fg: Color = Color.Reset
+    pub bg: Color = Color.Reset
+    pub modifiers: Modifiers = Modifiers {}
+}
+
+pub struct StyledText {
+    pub text: str
+    pub style: Style = Style {}
+}
+
+pub extern fn default_style() -> Style
+
+pub extern fn fg(s: Style, color: Color) -> Style
+
+pub extern fn bg(s: Style, color: Color) -> Style
+
+pub extern fn with_modifiers(s: Style, modifiers: Modifiers) -> Style
+
+pub extern fn bold(s: Style) -> Style
+
+pub extern fn dim(s: Style) -> Style
+
+pub extern fn italic(s: Style) -> Style
+
+pub extern fn underline(s: Style) -> Style
+
+pub extern fn blink(s: Style) -> Style
+
+pub extern fn reverse(s: Style) -> Style
+
+pub extern fn hidden(s: Style) -> Style
+
+pub extern fn strikethrough(s: Style) -> Style
+
+pub extern fn merge(base: Style, overlay: Style) -> Style
+
+pub extern fn styled(text: str, s: Style) -> StyledText
+
+pub extern fn color_from_hex(hex: str) -> Color?
+
+pub extern fn rgb_to_ansi256(r: u8, g: u8, b: u8) -> u8
+
+pub extern fn rgb_to_ansi16(r: u8, g: u8, b: u8) -> Color
+
+pub extern fn to_ansi(s: Style) -> str
+
+pub extern fn reset_ansi() -> str
+
+pub extern fn strip_ansi(text: str) -> str

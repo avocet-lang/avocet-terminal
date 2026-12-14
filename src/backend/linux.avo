@@ -1,0 +1,41 @@
+// Internal Linux backend skeleton (POSIX termios, ioctl, SIGWINCH, ANSI/SGR, Kitty keyboard, Wayland/X11/OSC 52).
+use clipboard
+use error
+use event
+use geometry
+
+pub struct LinuxTerminalState {
+    pub stdin_fd: i32
+    pub stdout_fd: i32
+    pub raw_enabled: bool
+    pub enhanced_keyboard: bool = false
+    pub left_shift_down: bool = false
+    pub right_shift_down: bool = false
+    pub left_ctrl_down: bool = false
+    pub right_ctrl_down: bool = false
+    pub left_alt_down: bool = false
+    pub right_alt_down: bool = false
+    pub left_meta_down: bool = false
+    pub right_meta_down: bool = false
+}
+
+pub extern fn is_tty(fd: i32) -> bool
+
+pub extern fn enter_raw(stdin_fd: i32, stdout_fd: i32) -> Result<LinuxTerminalState, error.ConsoleError>
+
+pub extern fn restore(state: mut LinuxTerminalState)
+
+pub extern fn set_enhanced_keyboard(state: mut LinuxTerminalState, enabled: bool) -> Result<(), error.ConsoleError>
+
+pub extern fn query_size(stdout_fd: i32) -> Result<geometry.Size, error.ConsoleError>
+
+pub extern fn write_all(stdout_fd: i32, bytes: [u8]) -> Result<(), error.ConsoleError>
+
+pub extern fn poll_event(state: mut LinuxTerminalState, timeout_ms: i64) -> Result<event.Event?, error.ConsoleError>
+    requires timeout_ms >= 0
+
+pub extern fn clipboard_get(target: clipboard.ClipboardTarget) -> Result<str, error.ConsoleError>
+
+pub extern fn clipboard_set(text: str, target: clipboard.ClipboardTarget) -> Result<(), error.ConsoleError>
+
+pub extern fn clipboard_clear(target: clipboard.ClipboardTarget) -> Result<(), error.ConsoleError>

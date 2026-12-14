@@ -1,0 +1,143 @@
+// Keyboard, mouse, resize, focus, and paste input events.
+use error
+use geometry
+use terminal
+
+pub enum ModifierSide {
+    Unpressed
+    Left
+    Right
+    Both
+    Unknown
+}
+
+pub enum ModifierKey {
+    LeftShift
+    RightShift
+    LeftCtrl
+    RightCtrl
+    LeftAlt
+    RightAlt
+    LeftMeta
+    RightMeta
+}
+
+pub enum KeyCode {
+    Char(str)
+    Modifier(ModifierKey)
+    Enter
+    Tab
+    BackTab
+    Esc
+    Backspace
+    Delete
+    Insert
+    Home
+    End
+    PageUp
+    PageDown
+    Up
+    Down
+    Left
+    Right
+    CapsLock
+    NumLock
+    ScrollLock
+    PrintScreen
+    Pause
+    Menu
+    Function(u8)
+    Null
+    Unknown
+}
+
+pub struct KeyModifiers {
+    pub shift: bool = false
+    pub ctrl: bool = false
+    pub alt: bool = false
+    pub meta: bool = false
+    pub shift_side: ModifierSide = ModifierSide.Unpressed
+    pub ctrl_side: ModifierSide = ModifierSide.Unpressed
+    pub alt_side: ModifierSide = ModifierSide.Unpressed
+    pub meta_side: ModifierSide = ModifierSide.Unpressed
+}
+
+pub enum KeyEventKind {
+    Press
+    Repeat
+    Release
+}
+
+pub struct KeyEvent {
+    pub code: KeyCode
+    pub modifiers: KeyModifiers = KeyModifiers {}
+    pub kind: KeyEventKind = KeyEventKind.Press
+}
+
+pub enum MouseButton {
+    Left
+    Middle
+    Right
+    Back
+    Forward
+}
+
+pub enum MouseEventKind {
+    Down(MouseButton)
+    Up(MouseButton)
+    Drag(MouseButton)
+    Move
+    ScrollUp
+    ScrollDown
+    ScrollLeft
+    ScrollRight
+}
+
+pub struct MouseEvent {
+    pub kind: MouseEventKind
+    pub position: geometry.Position
+    pub modifiers: KeyModifiers = KeyModifiers {}
+    pub click_count: i64 = 1
+    invariant click_count >= 0
+}
+
+pub enum Event {
+    Key(KeyEvent)
+    Mouse(MouseEvent)
+    Resize(geometry.Size)
+    FocusGained
+    FocusLost
+    Paste(str)
+}
+
+// Modifier side inspection helpers
+pub extern fn has_left_ctrl(modifiers: KeyModifiers) -> bool
+
+pub extern fn has_right_ctrl(modifiers: KeyModifiers) -> bool
+
+pub extern fn has_left_shift(modifiers: KeyModifiers) -> bool
+
+pub extern fn has_right_shift(modifiers: KeyModifiers) -> bool
+
+pub extern fn has_left_alt(modifiers: KeyModifiers) -> bool
+
+pub extern fn has_right_alt(modifiers: KeyModifiers) -> bool
+
+pub extern fn has_left_meta(modifiers: KeyModifiers) -> bool
+
+pub extern fn has_right_meta(modifiers: KeyModifiers) -> bool
+
+pub extern fn is_ctrl_c(ev: Event) -> bool
+
+// Synchronous & asynchronous event reading
+pub extern fn read(term: mut terminal.Terminal) -> Result<Event, error.ConsoleError>
+
+pub extern fn try_read(term: mut terminal.Terminal) -> Result<Event?, error.ConsoleError>
+
+pub extern fn poll(term: mut terminal.Terminal, timeout_ms: i64) -> Result<Event?, error.ConsoleError>
+    requires timeout_ms >= 0
+
+pub extern async fn read_async(term: mut terminal.Terminal) -> Result<Event, error.ConsoleError>
+
+pub extern async fn poll_async(term: mut terminal.Terminal, timeout_ms: i64) -> Result<Event?, error.ConsoleError>
+    requires timeout_ms >= 0

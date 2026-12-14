@@ -1,0 +1,36 @@
+// Cross-platform clipboard control (Win32, Wayland/X11, and OSC 52).
+use error
+use terminal
+
+pub enum ClipboardTarget {
+    Clipboard
+    Primary
+}
+
+pub enum ClipboardBackend {
+    Win32
+    Wayland
+    X11
+    Osc52
+    Unavailable
+}
+
+pub struct ClipboardCapabilities {
+    pub backend: ClipboardBackend
+    pub can_read: bool
+    pub can_write: bool
+    pub supports_primary: bool
+}
+
+pub extern fn capabilities() -> ClipboardCapabilities
+
+pub extern fn get_text(target: ClipboardTarget = ClipboardTarget.Clipboard) -> Result<str, error.ConsoleError>
+
+pub extern fn set_text(text: str, target: ClipboardTarget = ClipboardTarget.Clipboard) -> Result<(), error.ConsoleError>
+
+pub extern fn clear(target: ClipboardTarget = ClipboardTarget.Clipboard) -> Result<(), error.ConsoleError>
+
+pub extern fn get_text_osc52(term: mut terminal.Terminal, timeout_ms: i64 = 500, target: ClipboardTarget = ClipboardTarget.Clipboard) -> Result<str, error.ConsoleError>
+    requires timeout_ms >= 0
+
+pub extern fn set_text_osc52(term: mut terminal.Terminal, text: str, target: ClipboardTarget = ClipboardTarget.Clipboard) -> Result<(), error.ConsoleError>

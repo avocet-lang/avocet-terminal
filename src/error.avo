@@ -1,0 +1,48 @@
+// Error types for avocet-console.
+pub enum ConsoleErrorKind {
+    Io
+    NotATty
+    Unsupported
+    InvalidArgument
+    InvalidEncoding
+    ClipboardUnavailable
+    Platform
+    Interrupted
+    TimedOut
+    Other
+}
+
+pub struct ConsoleError {
+    pub kind: ConsoleErrorKind
+    pub message: str
+}
+
+pub trait Display {
+    fn show(self) -> str
+}
+
+impl Display for ConsoleError {
+    fn show(self) -> str {
+        return self.message
+    }
+}
+
+pub extern fn new(kind: ConsoleErrorKind, message: str) -> ConsoleError
+
+pub extern fn io(message: str) -> ConsoleError
+
+pub extern fn not_a_tty(message: str) -> ConsoleError
+
+pub extern fn unsupported(message: str) -> ConsoleError
+
+pub extern fn invalid_argument(message: str) -> ConsoleError
+
+pub extern fn invalid_encoding(message: str) -> ConsoleError
+
+pub extern fn clipboard_unavailable(message: str) -> ConsoleError
+
+pub extern fn platform(message: str) -> ConsoleError
+
+pub extern fn interrupted(message: str) -> ConsoleError
+
+pub extern fn timed_out(message: str) -> ConsoleError

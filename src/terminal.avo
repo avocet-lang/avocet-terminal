@@ -1,0 +1,167 @@
+// Core cross-platform terminal session, screen control, and text I/O.
+use error
+use geometry
+use style
+
+pub enum Platform {
+    Linux
+    Windows
+    Unknown
+}
+
+pub enum ColorSupport {
+    Unsupported
+    Ansi16
+    Ansi256
+    TrueColor
+}
+
+pub enum TerminalMode {
+    Cooked
+    Raw
+}
+
+pub enum ClearMode {
+    All
+    FromCursorDown
+    FromCursorUp
+    PurgeHistory
+}
+
+pub enum LineClearMode {
+    All
+    FromCursorRight
+    FromCursorLeft
+}
+
+pub enum ScrollDirection {
+    Up
+    Down
+}
+
+pub struct Capabilities {
+    pub platform: Platform
+    pub is_tty: bool
+    pub color_support: ColorSupport
+    pub supports_mouse: bool
+    pub supports_bracketed_paste: bool
+    pub supports_focus_events: bool
+    pub supports_enhanced_keyboard: bool
+    pub supports_synchronized_output: bool
+    pub supports_osc52: bool
+}
+
+pub struct TerminalConfig {
+    pub raw_mode: bool = true
+    pub alternate_screen: bool = false
+    pub hide_cursor: bool = false
+    pub mouse_capture: bool = false
+    pub bracketed_paste: bool = false
+    pub focus_events: bool = false
+    pub enhanced_keyboard: bool = false
+}
+
+pub struct Terminal {
+    handle: i64
+    mode: TerminalMode
+    alternate_screen: bool
+    cursor_hidden: bool
+    mouse_enabled: bool
+    bracketed_paste: bool
+    focus_events: bool
+    enhanced_keyboard: bool
+}
+
+// Session lifecycle & capabilities
+pub extern fn platform() -> Platform
+
+pub extern fn is_tty() -> bool
+
+pub extern fn is_stdin_tty() -> bool
+
+pub extern fn is_stdout_tty() -> bool
+
+pub extern fn is_stderr_tty() -> bool
+
+pub extern fn capabilities() -> Capabilities
+
+pub extern fn open() -> Result<Terminal, error.ConsoleError>
+
+pub extern fn open_with_config(config: TerminalConfig) -> Result<Terminal, error.ConsoleError>
+
+pub extern fn enter_raw() -> Result<Terminal, error.ConsoleError>
+
+pub extern fn set_mode(term: mut Terminal, mode: TerminalMode) -> Result<(), error.ConsoleError>
+
+pub extern fn restore(term: mut Terminal)
+
+// Screen size & modes
+pub extern fn size(term: Terminal) -> Result<geometry.Size, error.ConsoleError>
+
+pub extern fn enter_alternate_screen(term: mut Terminal) -> Result<(), error.ConsoleError>
+
+pub extern fn leave_alternate_screen(term: mut Terminal) -> Result<(), error.ConsoleError>
+
+pub extern fn enable_mouse(term: mut Terminal) -> Result<(), error.ConsoleError>
+
+pub extern fn disable_mouse(term: mut Terminal) -> Result<(), error.ConsoleError>
+
+pub extern fn enable_bracketed_paste(term: mut Terminal) -> Result<(), error.ConsoleError>
+
+pub extern fn disable_bracketed_paste(term: mut Terminal) -> Result<(), error.ConsoleError>
+
+pub extern fn enable_focus_events(term: mut Terminal) -> Result<(), error.ConsoleError>
+
+pub extern fn disable_focus_events(term: mut Terminal) -> Result<(), error.ConsoleError>
+
+pub extern fn enable_enhanced_keyboard(term: mut Terminal) -> Result<(), error.ConsoleError>
+
+pub extern fn disable_enhanced_keyboard(term: mut Terminal) -> Result<(), error.ConsoleError>
+
+pub extern fn begin_sync_update(term: mut Terminal) -> Result<(), error.ConsoleError>
+
+pub extern fn end_sync_update(term: mut Terminal) -> Result<(), error.ConsoleError>
+
+// Text I/O & active style control
+pub extern fn set_style(term: mut Terminal, s: style.Style) -> Result<(), error.ConsoleError>
+
+pub extern fn reset_style(term: mut Terminal) -> Result<(), error.ConsoleError>
+
+pub extern fn set_fg(term: mut Terminal, color: style.Color) -> Result<(), error.ConsoleError>
+
+pub extern fn set_bg(term: mut Terminal, color: style.Color) -> Result<(), error.ConsoleError>
+
+pub extern fn write_text(term: mut Terminal, text: str) -> Result<(), error.ConsoleError>
+
+pub extern fn write_line(term: mut Terminal, text: str) -> Result<(), error.ConsoleError>
+
+pub extern fn write_styled(term: mut Terminal, text: str, s: style.Style) -> Result<(), error.ConsoleError>
+
+pub extern fn write_styled_text(term: mut Terminal, item: style.StyledText) -> Result<(), error.ConsoleError>
+
+pub extern fn write_bytes(term: mut Terminal, bytes: [u8]) -> Result<(), error.ConsoleError>
+
+pub extern fn flush(term: mut Terminal) -> Result<(), error.ConsoleError>
+
+pub extern fn read_char(term: mut Terminal) -> Result<str?, error.ConsoleError>
+
+pub extern fn read_line(term: mut Terminal) -> Result<str?, error.ConsoleError>
+
+pub extern fn read_password(term: mut Terminal, prompt: str = "") -> Result<str?, error.ConsoleError>
+
+// Screen clearing, scrolling & window controls
+pub extern fn clear(term: mut Terminal, mode: ClearMode) -> Result<(), error.ConsoleError>
+
+pub extern fn clear_line(term: mut Terminal, mode: LineClearMode) -> Result<(), error.ConsoleError>
+
+pub extern fn set_scroll_region(term: mut Terminal, top: i64, bottom: i64) -> Result<(), error.ConsoleError>
+    requires top >= 0 and bottom >= top
+
+pub extern fn reset_scroll_region(term: mut Terminal) -> Result<(), error.ConsoleError>
+
+pub extern fn scroll(term: mut Terminal, direction: ScrollDirection, lines: i64) -> Result<(), error.ConsoleError>
+    requires lines >= 0
+
+pub extern fn set_title(term: mut Terminal, title: str) -> Result<(), error.ConsoleError>
+
+pub extern fn bell(term: mut Terminal) -> Result<(), error.ConsoleError>

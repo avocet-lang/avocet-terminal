@@ -1,0 +1,67 @@
+// Shared 2D geometry primitives for terminal coordinates and TUI layout.
+pub struct Position {
+    pub col: i64 = 0
+    pub row: i64 = 0
+    invariant col >= 0 and row >= 0
+}
+
+pub struct Size {
+    pub cols: i64 = 0
+    pub rows: i64 = 0
+    invariant cols >= 0 and rows >= 0
+}
+
+pub struct Rect {
+    pub x: i64 = 0
+    pub y: i64 = 0
+    pub width: i64 = 0
+    pub height: i64 = 0
+    invariant x >= 0 and y >= 0 and width >= 0 and height >= 0
+}
+
+pub struct Padding {
+    pub top: i64 = 0
+    pub right: i64 = 0
+    pub bottom: i64 = 0
+    pub left: i64 = 0
+    invariant top >= 0 and right >= 0 and bottom >= 0 and left >= 0
+}
+
+pub struct Margin {
+    pub horizontal: i64 = 0
+    pub vertical: i64 = 0
+    invariant horizontal >= 0 and vertical >= 0
+}
+
+pub enum Alignment {
+    Left
+    Center
+    Right
+}
+
+pub extern fn position(col: i64, row: i64) -> Position
+    requires col >= 0 and row >= 0
+
+pub extern fn size(cols: i64, rows: i64) -> Size
+    requires cols >= 0 and rows >= 0
+
+pub extern fn rect(x: i64, y: i64, width: i64, height: i64) -> Rect
+    requires x >= 0 and y >= 0 and width >= 0 and height >= 0
+
+pub extern fn rect_from_size(s: Size) -> Rect
+
+pub extern fn rect_area(r: Rect) -> i64
+
+pub extern fn rect_is_empty(r: Rect) -> bool
+
+pub extern fn rect_contains(r: Rect, pos: Position) -> bool
+
+pub extern fn rect_intersect(a: Rect, b: Rect) -> Rect
+
+pub extern fn rect_union(a: Rect, b: Rect) -> Rect
+
+pub extern fn padding_all(value: i64) -> Padding
+    requires value >= 0
+
+pub extern fn padding_xy(horizontal: i64, vertical: i64) -> Padding
+    requires horizontal >= 0 and vertical >= 0
