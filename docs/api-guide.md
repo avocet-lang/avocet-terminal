@@ -221,11 +221,13 @@ fn run() -> Result<(), error.ConsoleError> {
 모든 실패 가능한 터미널·이벤트·클립보드 API는 `Result<T, error.ConsoleError>`를 반환합니다. `ConsoleError`는 `Display`를 구현하므로 `"{err}"`로 바로 포매팅할 수 있습니다.
 
 #### 타입
+
 - `pub enum ConsoleErrorKind`: `Io`, `NotATty`, `Unsupported`, `InvalidArgument`, `InvalidEncoding`, `ClipboardUnavailable`, `Platform`, `Interrupted`, `TimedOut`, `Other`
 - `pub struct ConsoleError`: `pub kind: ConsoleErrorKind`, `pub message: str`
 - `pub trait Display { fn show(self) -> str }`
 
 #### 생성자 함수
+
 - `new(kind: ConsoleErrorKind, message: str) -> ConsoleError`
 - `io(message: str)` / `not_a_tty(message: str)` / `unsupported(message: str)` / `invalid_argument(message: str)` / `invalid_encoding(message: str)` / `clipboard_unavailable(message: str)` / `platform(message: str)` / `interrupted(message: str)` / `timed_out(message: str)`
 
@@ -234,6 +236,7 @@ fn run() -> Result<(), error.ConsoleError> {
 ### 3.3. `avocet_console.geometry`
 
 #### 타입 (모두 비음수 `invariant` 보장)
+
 - `Position { pub col: i64 = 0, pub row: i64 = 0 }` (`col >= 0 and row >= 0`)
 - `Size { pub cols: i64 = 0, pub rows: i64 = 0 }` (`cols >= 0 and rows >= 0`)
 - `Rect { pub x: i64 = 0, pub y: i64 = 0, pub width: i64 = 0, pub height: i64 = 0 }`
@@ -242,6 +245,7 @@ fn run() -> Result<(), error.ConsoleError> {
 - `enum Alignment`: `Left`, `Center`, `Right`
 
 #### 함수
+
 - `position(col: i64, row: i64) -> Position` (`requires col >= 0 and row >= 0`)
 - `size(cols: i64, rows: i64) -> Size` (`requires cols >= 0 and rows >= 0`)
 - `rect(x: i64, y: i64, width: i64, height: i64) -> Rect` (`requires x >= 0 and y >= 0 and width >= 0 and height >= 0`)
@@ -256,6 +260,7 @@ fn run() -> Result<(), error.ConsoleError> {
 ### 3.4. `avocet_console.style`
 
 #### 타입
+
 - `enum Color`:
   - `Reset`
   - 기본 8색: `Black`, `Red`, `Green`, `Yellow`, `Blue`, `Magenta`, `Cyan`, `White`
@@ -266,6 +271,7 @@ fn run() -> Result<(), error.ConsoleError> {
 - `struct StyledText`: `text: str`, `style: Style = Style {}`
 
 #### 함수
+
 - 스타일 빌더(불변 값 반환):
   - `default_style() -> Style`
   - `fg(s: Style, color: Color) -> Style` / `bg(s: Style, color: Color) -> Style`
@@ -286,6 +292,7 @@ fn run() -> Result<(), error.ConsoleError> {
 ### 3.5. `avocet_console.terminal`
 
 #### 주요 타입
+
 - `enum Platform`: `Linux`, `Windows`, `Unknown`
 - `enum ColorSupport`: `Unsupported`, `Ansi16`, `Ansi256`, `TrueColor`
 - `enum TerminalMode`: `Cooked`, `Raw`
@@ -297,6 +304,7 @@ fn run() -> Result<(), error.ConsoleError> {
 - `struct Terminal`: 내부 세션 핸들을 보유하는 터미널 객체
 
 #### 환경 조회 및 생명주기
+
 - `platform() -> Platform`
 - `is_tty() -> bool` (`is_stdin_tty() and is_stdout_tty()`)
 - `is_stdin_tty() -> bool` / `is_stdout_tty() -> bool` / `is_stderr_tty() -> bool`
@@ -309,6 +317,7 @@ fn run() -> Result<(), error.ConsoleError> {
 - `handle_id(term: Terminal) -> i64` — 내부 세션 ID 조회
 
 #### 화면 크기 및 모드 토글
+
 - `size(term: Terminal) -> Result<geometry.Size, ConsoleError>`
 - `enter_alternate_screen(term: mut Terminal)` / `leave_alternate_screen(term: mut Terminal)`
 - `enable_mouse(term: mut Terminal)` / `disable_mouse(term: mut Terminal)` — SGR 1006 마우스 추적
@@ -318,6 +327,7 @@ fn run() -> Result<(), error.ConsoleError> {
 - `begin_sync_update(term: mut Terminal)` / `end_sync_update(term: mut Terminal)` — DEC Mode 2026 동기화 출력
 
 #### 텍스트·스타일 입출력 및 화면 제어
+>
 > 출력 함수는 내부 버퍼에 누적되므로 화면에 반영하려면 `flush(term)`을 호출하세요.
 
 - 스타일 제어: `set_style(term, s)`, `reset_style(term)`, `set_fg(term, color)`, `set_bg(term, color)`
@@ -334,10 +344,12 @@ fn run() -> Result<(), error.ConsoleError> {
 ### 3.6. `avocet_console.cursor`
 
 #### 타입
+
 - `enum CursorShape`: `Default`, `Block`, `BlinkingBlock`, `Underline`, `BlinkingUnderline`, `Bar`, `BlinkingBar`
 - `struct CursorState`: `position: geometry.Position`, `visible: bool`, `shape: CursorShape`
 
 #### 함수 (모두 0-기반 좌표, `flush(term)` 호출 시 터미널 반영)
+
 - 절대 이동: `move_to(term, col, row)`, `move_to_pos(term, pos)`, `move_to_column(term, col)`, `move_to_row(term, row)`
 - 상대 이동: `move_up(term, rows)`, `move_down(term, rows)`, `move_left(term, cols)`, `move_right(term, cols)`, `move_to_next_line(term, lines)`, `move_to_prev_line(term, lines)`
 - 표시·모양·저장: `show(term)`, `hide(term)`, `set_shape(term, shape)`, `save(term)`, `restore(term)`
@@ -348,6 +360,7 @@ fn run() -> Result<(), error.ConsoleError> {
 ### 3.7. `avocet_console.event`
 
 #### 타입
+
 - `enum ModifierSide`: `Unpressed`, `Left`, `Right`, `Both`, `Unknown`
 - `enum ModifierKey`: `LeftShift`, `RightShift`, `LeftCtrl`, `RightCtrl`, `LeftAlt`, `RightAlt`, `LeftMeta`, `RightMeta`
 - `enum KeyCode`: `Char(str)`, `Modifier(ModifierKey)`, `Enter`, `Tab`, `BackTab`, `Esc`, `Backspace`, `Delete`, `Insert`, `Home`, `End`, `PageUp`, `PageDown`, `Up`, `Down`, `Left`, `Right`, `CapsLock`, `NumLock`, `ScrollLock`, `PrintScreen`, `Pause`, `Menu`, `Function(u8)`, `Null`, `Unknown`
@@ -360,6 +373,7 @@ fn run() -> Result<(), error.ConsoleError> {
 - `enum Event`: `Key(KeyEvent)`, `Mouse(MouseEvent)`, `Resize(geometry.Size)`, `FocusGained`, `FocusLost`, `Paste(str)`
 
 #### 함수
+
 - `read(term: mut Terminal) -> Result<Event, ConsoleError>` — 다음 이벤트가 도착할 때까지 블로킹 대기
 - `try_read(term: mut Terminal) -> Result<Event?, ConsoleError>` — 논블로킹 즉시 확인(`timeout_ms = 0`)
 - `poll(term: mut Terminal, timeout_ms: i64) -> Result<Event?, ConsoleError>` (`requires timeout_ms >= 0`) — 지정 시간 내 이벤트 대기, 타임아웃 시 `Ok(none)`
@@ -369,6 +383,7 @@ fn run() -> Result<(), error.ConsoleError> {
 - 비동기 선언 (`extern`): `poll_async`, `read_async` (현재 Avocet `E4017` 제약으로 `extern` 유지 — `task.scope`에서는 `try_read` + `task.sleep_ms` + `task.is_cancelled` 조합 권장)
 
 #### 좌/우 수식 키 동작 안내
+
 - **Windows**: `ReadConsoleInputW`에서 `Ctrl`/`Alt` 좌우 및 `Shift` 스캔코드 추적이 기본 동작합니다.
 - **Linux**: `terminal.enable_enhanced_keyboard(term)` 호출 시 Kitty Keyboard Protocol 지원 터미널(Kitty, WezTerm, Ghostty, Alacritty, Foot 등)에서 좌/우 수식 키를 구분하며, 미지원 터미널에서는 `ctrl = true`, `ctrl_side = ModifierSide.Unknown`으로 안전하게 폴백합니다.
 
@@ -377,11 +392,13 @@ fn run() -> Result<(), error.ConsoleError> {
 ### 3.8. `avocet_console.clipboard`
 
 #### 타입
+
 - `enum ClipboardTarget`: `Clipboard`, `Primary`
 - `enum ClipboardBackend`: `Win32`, `Wayland`, `X11`, `Osc52`, `Unavailable`
 - `struct ClipboardCapabilities`: `backend`, `can_read`, `can_write`, `supports_primary`
 
 #### 함수
+
 - `capabilities() -> ClipboardCapabilities`
 - `get_text(target: ClipboardTarget = ClipboardTarget.Clipboard) -> Result<str, ConsoleError>`
 - `set_text(text: str, target: ClipboardTarget = ClipboardTarget.Clipboard) -> Result<(), ConsoleError>`
@@ -394,11 +411,13 @@ fn run() -> Result<(), error.ConsoleError> {
 ### 3.9. `avocet_console.tui.layout`
 
 #### 타입
+
 - `enum Direction`: `Horizontal`, `Vertical`
 - `enum Constraint`: `Fixed(i64)`, `Percentage(i64)`, `Min(i64)`, `Max(i64)`, `Ratio(i64, i64)`, `Fill(i64)`
 - `struct Layout`: `direction = Direction.Vertical`, `constraints: [Constraint] = []`, `margin: geometry.Margin = Margin {}`, `spacing: i64 = 0` (`invariant spacing >= 0`)
 
 #### 함수
+
 - `split(layout: Layout, area: geometry.Rect) -> [geometry.Rect]`
 - `split_horizontal(constraints: [Constraint], area: geometry.Rect, spacing: i64 = 0) -> [geometry.Rect]`
 - `split_vertical(constraints: [Constraint], area: geometry.Rect, spacing: i64 = 0) -> [geometry.Rect]`
@@ -406,6 +425,7 @@ fn run() -> Result<(), error.ConsoleError> {
 - `center(area: geometry.Rect, width: Constraint, height: Constraint) -> geometry.Rect`
 
 #### 분배 규칙
+
 1. `Fixed`, `Percentage`, `Ratio`, `Min`, `Max` 초기 할당 후 남은 공간이 있으면 `Fill(weight)`(우선) 또는 `Min`에 비례 분배합니다.
 2. 전체 합이 가용 크기를 초과하면 `Max`/`Percentage`/`Ratio`를 먼저 축소하고, 그래도 부족하면 `Min`/`Fixed`를 축소해 모든 반환 `Rect`가 부모 영역 내에 안전하게 수렴합니다.
 
@@ -414,16 +434,19 @@ fn run() -> Result<(), error.ConsoleError> {
 ### 3.10. `avocet_console.tui.buffer`
 
 #### 타입
+
 - `struct Cell`: `symbol: str = " "`, `style: style.Style = Style {}`, `skip: bool = false` (전각 문자의 두 번째 셀 표시)
 - `struct Buffer`: `area: geometry.Rect`, `cells: [Cell]`
 - `struct CellDiff`: `col: i64`, `row: i64`, `cell: Cell`
 
 #### 유니코드 폭 및 텍스트 유틸리티
+
 - `display_width(text: str) -> i64` — ASCII(1), 한글/CJK/이모지(2), 결합·제어 문자(0) 폭 합산
 - `truncate_to_width(text: str, max_width: i64) -> str` (`requires max_width >= 0`)
 - `wrap_text(text: str, max_width: i64) -> [str]` (`requires max_width >= 0`) — 개행 보존, 단어 경계 및 폭 기반 자동 줄바꿈
 
 #### 버퍼 조작 및 차분 렌더링
+
 - `new_buffer(area: geometry.Rect) -> Buffer`
 - `resize(buf: mut Buffer, area: geometry.Rect)` — 교집합 셀을 보존하며 크기 변경
 - `clear(buf: mut Buffer)` / `clear_area(buf: mut Buffer, area: geometry.Rect)`
@@ -440,6 +463,7 @@ fn run() -> Result<(), error.ConsoleError> {
 ### 3.11. `avocet_console.tui.widget`
 
 #### 주요 타입
+
 - `enum BorderStyle`: `Plain`, `Rounded`, `Double`, `Thick`, `Ascii`, `Borderless`
 - `enum WrapMode`: `NoWrap`, `Word`, `Char`
 - 포커스/히트: `FocusId { id: str }`, `FocusOrder { ids: [FocusId], active: FocusId? }`, `HitRegion { id: FocusId, area: Rect }`, `RenderResult { hits: [HitRegion], cursor: Position? }`
@@ -455,6 +479,7 @@ fn run() -> Result<(), error.ConsoleError> {
 - `enum Node<Msg>`: 선언적 UI 트리 노드(`Empty`, `Spacer`, `Text`, `Paragraph`, `Focusable`, `Block`, `Padding`, `Column`, `Row`, `List`, `Table`, `TextInput`, `Button`, `Checkbox`, `Gauge`, `Tabs`, `Modal`)
 
 #### 선언적 빌더 함수
+
 - 기본/레이아웃: `empty()`, `spacer(weight = 1)`, `text(content)`, `styled_text(content, s)`, `paragraph(spec)`, `focusable(id, child)`, `block(title, child)`, `block_with(spec, children)`, `padding(pad, child)`, `column(children)`, `column_with(spec, children)`, `row(children)`, `row_with(spec, children)`
 - 데이터/입력 위젯:
   - `list(items, state, highlight_style = Style {})`
@@ -469,6 +494,7 @@ fn run() -> Result<(), error.ConsoleError> {
 > **팁 (제네릭 타입 추론)**: `let g = ui.gauge<Msg>(...)`나 `let p = ui.paragraph<Msg>(...)`처럼 `Msg` 타입을 인자나 기대 타입에서 추론할 수 없는 독립 `let` 바인딩에서는 `<Msg>`를 명시하세요. `ui.column([ui.text("a"), ui.button("b", Msg.Ok)])`처럼 리스트 안에 `Msg`가 포함된 요소가 있으면 자동으로 추론됩니다.
 
 #### 포커스 · 상태 · 렌더링 · 클릭 라우팅
+
 - 포커스/히트: `focus_next(order)`, `focus_prev(order)`, `focus_set(order, id)`, `hit_test(hits, pos) -> FocusId?` (Z-order 최상위 우선)
 - 목록/테이블 선택 이동: `list_select_next(state, count)`, `list_select_prev(state, count)`, `table_select_next(state, count)`, `table_select_prev(state, count)`
 - 유니코드 안전 입력창 편집: `text_input_insert(state, text)`, `text_input_backspace(state)`, `text_input_delete(state)`, `text_input_move_left(state)`, `text_input_move_right(state)`, `text_input_selected_text(state) -> str?`
@@ -481,12 +507,14 @@ fn run() -> Result<(), error.ConsoleError> {
 ### 3.12. `avocet_console.tui.app`
 
 #### 타입
+
 - `enum Transition<State>`: `Continue(State)`, `Exit(State)`
 - `struct AppConfig`: `alternate_screen = true`, `mouse_capture = true`, `bracketed_paste = true`, `focus_events = false`, `enhanced_keyboard = false`, `tick_rate_ms = 16` (`invariant tick_rate_ms > 0`)
 - `struct Frame`: `area: Rect`, `buffer: Buffer`, `cursor: Position? = none`
 - `struct Session`: 더블 버퍼·터미널 핸들·하드웨어 커서 상태를 캡슐화하는 런타임 세션
 
 #### 세션 런타임 함수 (권장, 네이티브 완전 지원)
+
 - `begin(config: AppConfig = AppConfig {}) -> Result<Session, ConsoleError>`
 - `end(session: mut Session)` — `defer app.end(sess)`로 터미널 완전 복원
 - `area(session: Session) -> geometry.Rect` / `last_diff_count(session: Session) -> i64`
@@ -497,6 +525,7 @@ fn run() -> Result<(), error.ConsoleError> {
 - `dispatch_click<Msg>(session: Session, tree: widget.Node<Msg>, ev: event.Event) -> Msg?` — 좌클릭 이벤트를 선언적 위젯의 `Msg`로 변환
 
 #### 즉시 모드(Immediate Mode) 예시
+
 ```avocet
 let mut sess = app.begin(app.AppConfig { tick_rate_ms: 33 })?
 defer app.end(sess)
