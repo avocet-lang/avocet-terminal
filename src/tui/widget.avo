@@ -128,90 +128,1199 @@ pub enum Node<Msg> {
     Row(layout.Layout, [Node<Msg>])
     List([ListItem], ListState, style.Style)
     Table([TableColumn], [TableRow], TableState, style.Style)
-    TextInput(TextInputState, style.Style, (fn(str) -> Msg)?)
+    TextInput(TextInputState, style.Style)
     Button(str, Msg, style.Style, bool)
     Checkbox(str, bool, Msg, style.Style)
     Gauge(Gauge)
-    Tabs(Tabs, (fn(i64) -> Msg)?)
+    Tabs(Tabs, [Msg])
     Modal(Modal, [Node<Msg>])
 }
 
-// Declarative node constructors
-pub extern fn empty<Msg>() -> Node<Msg>
+// ---------- Declarative node constructors ----------
+pub fn empty<Msg>() -> Node<Msg> {
+    return Node.Empty
+}
 
-pub extern fn spacer<Msg>(weight: i64 = 1) -> Node<Msg>
+pub fn spacer<Msg>(weight: i64 = 1) -> Node<Msg>
     requires weight >= 0
+{
+    return Node.Spacer(weight)
+}
 
-pub extern fn text<Msg>(content: str) -> Node<Msg>
+pub fn text<Msg>(content: str) -> Node<Msg> {
+    return Node.Text(content, style.default_style())
+}
 
-pub extern fn styled_text<Msg>(content: str, s: style.Style) -> Node<Msg>
+pub fn styled_text<Msg>(content: str, s: style.Style) -> Node<Msg> {
+    return Node.Text(content, s)
+}
 
-pub extern fn paragraph<Msg>(spec: Paragraph) -> Node<Msg>
+pub fn paragraph<Msg>(spec: Paragraph) -> Node<Msg> {
+    return Node.Paragraph(spec)
+}
 
-pub extern fn focusable<Msg>(id: FocusId, child: Node<Msg>) -> Node<Msg>
+pub fn focusable<Msg>(id: FocusId, child: Node<Msg>) -> Node<Msg> {
+    return Node.Focusable(id, [child])
+}
 
-pub extern fn block<Msg>(title: str?, child: Node<Msg>) -> Node<Msg>
+pub fn block<Msg>(title: str?, child: Node<Msg>) -> Node<Msg> {
+    return Node.Block(Block { title: title }, [child])
+}
 
-pub extern fn block_with<Msg>(spec: Block, children: [Node<Msg>]) -> Node<Msg>
+pub fn block_with<Msg>(spec: Block, children: [Node<Msg>]) -> Node<Msg> {
+    return Node.Block(spec, children)
+}
 
-pub extern fn padding<Msg>(pad: geometry.Padding, child: Node<Msg>) -> Node<Msg>
+pub fn padding<Msg>(pad: geometry.Padding, child: Node<Msg>) -> Node<Msg> {
+    return Node.Padding(pad, [child])
+}
 
-pub extern fn column<Msg>(children: [Node<Msg>]) -> Node<Msg>
+pub fn column<Msg>(children: [Node<Msg>]) -> Node<Msg> {
+    let spec = layout.Layout { direction: layout.Direction.Vertical }
+    return Node.Column(spec, children)
+}
 
-pub extern fn column_with<Msg>(spec: layout.Layout, children: [Node<Msg>]) -> Node<Msg>
+pub fn column_with<Msg>(spec: layout.Layout, children: [Node<Msg>]) -> Node<Msg> {
+    let mut l = spec
+    l.direction = layout.Direction.Vertical
+    return Node.Column(l, children)
+}
 
-pub extern fn row<Msg>(children: [Node<Msg>]) -> Node<Msg>
+pub fn row<Msg>(children: [Node<Msg>]) -> Node<Msg> {
+    let spec = layout.Layout { direction: layout.Direction.Horizontal }
+    return Node.Row(spec, children)
+}
 
-pub extern fn row_with<Msg>(spec: layout.Layout, children: [Node<Msg>]) -> Node<Msg>
+pub fn row_with<Msg>(spec: layout.Layout, children: [Node<Msg>]) -> Node<Msg> {
+    let mut l = spec
+    l.direction = layout.Direction.Horizontal
+    return Node.Row(l, children)
+}
 
-pub extern fn list<Msg>(items: [ListItem], state: ListState, highlight_style: style.Style = style.Style {}) -> Node<Msg>
+pub fn list<Msg>(items: [ListItem], state: ListState, highlight_style: style.Style = style.Style {}) -> Node<Msg> {
+    return Node.List(items, state, highlight_style)
+}
 
-pub extern fn table<Msg>(columns: [TableColumn], rows: [TableRow], state: TableState, highlight_style: style.Style = style.Style {}) -> Node<Msg>
+pub fn table<Msg>(columns: [TableColumn], rows: [TableRow], state: TableState, highlight_style: style.Style = style.Style {}) -> Node<Msg> {
+    return Node.Table(columns, rows, state, highlight_style)
+}
 
-pub extern fn text_input<Msg>(state: TextInputState, on_change: (fn(str) -> Msg)? = none, s: style.Style = style.Style {}) -> Node<Msg>
+pub fn text_input<Msg>(state: TextInputState, s: style.Style = style.Style {}) -> Node<Msg> {
+    return Node.TextInput(state, s)
+}
 
-pub extern fn button<Msg>(label: str, on_press: Msg, focused: bool = false, s: style.Style = style.Style {}) -> Node<Msg>
+pub fn button<Msg>(label: str, on_press: Msg, focused: bool = false, s: style.Style = style.Style {}) -> Node<Msg> {
+    return Node.Button(label, on_press, s, focused)
+}
 
-pub extern fn checkbox<Msg>(label: str, checked: bool, on_toggle: Msg, s: style.Style = style.Style {}) -> Node<Msg>
+pub fn checkbox<Msg>(label: str, checked: bool, on_toggle: Msg, s: style.Style = style.Style {}) -> Node<Msg> {
+    return Node.Checkbox(label, checked, on_toggle, s)
+}
 
-pub extern fn gauge<Msg>(spec: Gauge) -> Node<Msg>
+pub fn gauge<Msg>(spec: Gauge) -> Node<Msg> {
+    return Node.Gauge(spec)
+}
 
-pub extern fn tabs<Msg>(spec: Tabs, on_select: (fn(i64) -> Msg)? = none) -> Node<Msg>
+pub fn tabs<Msg>(spec: Tabs, tab_msgs: [Msg] = []) -> Node<Msg> {
+    return Node.Tabs(spec, tab_msgs)
+}
 
-pub extern fn modal<Msg>(spec: Modal, child: Node<Msg>) -> Node<Msg>
+pub fn modal<Msg>(spec: Modal, child: Node<Msg>) -> Node<Msg> {
+    return Node.Modal(spec, [child])
+}
 
-// Focus, hit testing & widget state helpers
-pub extern fn focus_next(order: FocusOrder) -> FocusOrder
+// ---------- Focus, hit testing & widget state helpers ----------
+fn find_focus_idx(ids: [FocusId], target: str) -> i64? {
+    let mut i = 0
+    while i < ids.len {
+        if ids[i].id == target {
+            return Some(i)
+        }
+        i += 1
+    }
+    return none
+}
 
-pub extern fn focus_prev(order: FocusOrder) -> FocusOrder
+pub fn focus_next(order: FocusOrder) -> FocusOrder {
+    if order.ids.is_empty() {
+        return FocusOrder { ids: [], active: none }
+    }
+    let next_idx = match order.active {
+        Some(cur) => match find_focus_idx(order.ids, cur.id) {
+            Some(idx) => (idx + 1) % order.ids.len
+            none => 0
+        }
+        none => 0
+    }
+    return FocusOrder { ids: order.ids, active: Some(order.ids[next_idx]) }
+}
 
-pub extern fn focus_set(order: FocusOrder, id: FocusId) -> FocusOrder
+pub fn focus_prev(order: FocusOrder) -> FocusOrder {
+    if order.ids.is_empty() {
+        return FocusOrder { ids: [], active: none }
+    }
+    let prev_idx = match order.active {
+        Some(cur) => match find_focus_idx(order.ids, cur.id) {
+            Some(idx) => (idx + order.ids.len - 1) % order.ids.len
+            none => order.ids.len - 1
+        }
+        none => order.ids.len - 1
+    }
+    return FocusOrder { ids: order.ids, active: Some(order.ids[prev_idx]) }
+}
 
-pub extern fn hit_test(hits: [HitRegion], pos: geometry.Position) -> FocusId?
+pub fn focus_set(order: FocusOrder, id: FocusId) -> FocusOrder {
+    match find_focus_idx(order.ids, id.id) {
+        Some(idx) => return FocusOrder { ids: order.ids, active: Some(order.ids[idx]) }
+        none => return order
+    }
+}
 
-pub extern fn list_select_next(state: ListState, item_count: i64) -> ListState
+pub fn hit_test(hits: [HitRegion], pos: geometry.Position) -> FocusId? {
+    let mut i = hits.len - 1
+    while i >= 0 {
+        if geometry.rect_contains(hits[i].area, pos) {
+            return Some(hits[i].id)
+        }
+        i -= 1
+    }
+    return none
+}
+
+pub fn list_select_next(state: ListState, item_count: i64) -> ListState
     requires item_count >= 0
+{
+    if item_count == 0 {
+        return ListState { selected: none, scroll_offset: 0 }
+    }
+    let next = match state.selected {
+        Some(idx) => (idx + 1) % item_count
+        none => 0
+    }
+    let mut scroll = state.scroll_offset
+    if next < scroll {
+        scroll = next
+    }
+    return ListState { selected: Some(next), scroll_offset: scroll }
+}
 
-pub extern fn list_select_prev(state: ListState, item_count: i64) -> ListState
+pub fn list_select_prev(state: ListState, item_count: i64) -> ListState
     requires item_count >= 0
+{
+    if item_count == 0 {
+        return ListState { selected: none, scroll_offset: 0 }
+    }
+    let prev = match state.selected {
+        Some(idx) => {
+            let clamped = idx.min(item_count - 1).max(0)
+            (clamped + item_count - 1) % item_count
+        }
+        none => item_count - 1
+    }
+    let mut scroll = state.scroll_offset
+    if prev < scroll {
+        scroll = prev
+    }
+    return ListState { selected: Some(prev), scroll_offset: scroll }
+}
 
-pub extern fn table_select_next(state: TableState, row_count: i64) -> TableState
+pub fn table_select_next(state: TableState, row_count: i64) -> TableState
     requires row_count >= 0
+{
+    if row_count == 0 {
+        return TableState { selected_row: none, scroll_offset: 0 }
+    }
+    let next = match state.selected_row {
+        Some(idx) => (idx + 1) % row_count
+        none => 0
+    }
+    let mut scroll = state.scroll_offset
+    if next < scroll {
+        scroll = next
+    }
+    return TableState { selected_row: Some(next), scroll_offset: scroll }
+}
 
-pub extern fn table_select_prev(state: TableState, row_count: i64) -> TableState
+pub fn table_select_prev(state: TableState, row_count: i64) -> TableState
     requires row_count >= 0
+{
+    if row_count == 0 {
+        return TableState { selected_row: none, scroll_offset: 0 }
+    }
+    let prev = match state.selected_row {
+        Some(idx) => {
+            let clamped = idx.min(row_count - 1).max(0)
+            (clamped + row_count - 1) % row_count
+        }
+        none => row_count - 1
+    }
+    let mut scroll = state.scroll_offset
+    if prev < scroll {
+        scroll = prev
+    }
+    return TableState { selected_row: Some(prev), scroll_offset: scroll }
+}
 
-pub extern fn text_input_insert(state: TextInputState, text: str) -> TextInputState
+fn clamp_char_pos(chars: [str], pos: i64) -> i64 {
+    if pos < 0 {
+        return 0
+    }
+    if pos > chars.len {
+        return chars.len
+    }
+    return pos
+}
 
-pub extern fn text_input_backspace(state: TextInputState) -> TextInputState
+fn remove_selection(state: TextInputState) -> TextInputState {
+    match state.selection_start {
+        Some(raw_sel) => {
+            let chars = state.value.chars()
+            let c = clamp_char_pos(chars, state.cursor)
+            let s = clamp_char_pos(chars, raw_sel)
+            let lo = c.min(s)
+            let hi = c.max(s)
+            let left = chars.slice(0, lo).join("")
+            let right = chars.slice(hi, chars.len).join("")
+            return TextInputState { value: "{left}{right}", cursor: lo, placeholder: state.placeholder, focused: state.focused, selection_start: none }
+        }
+        none => return state
+    }
+}
 
-pub extern fn text_input_delete(state: TextInputState) -> TextInputState
+pub fn text_input_insert(state: TextInputState, text: str) -> TextInputState {
+    let base = remove_selection(state)
+    let chars = base.value.chars()
+    let c = clamp_char_pos(chars, base.cursor)
+    let ins_chars = text.chars()
+    let left = chars.slice(0, c).join("")
+    let right = chars.slice(c, chars.len).join("")
+    return TextInputState { value: "{left}{text}{right}", cursor: c + ins_chars.len, placeholder: base.placeholder, focused: base.focused, selection_start: none }
+}
 
-pub extern fn text_input_move_left(state: TextInputState) -> TextInputState
+pub fn text_input_backspace(state: TextInputState) -> TextInputState {
+    match state.selection_start {
+        Some(sel) => {
+            if sel != state.cursor {
+                return remove_selection(state)
+            }
+        }
+        none => {}
+    }
+    let chars = state.value.chars()
+    let c = clamp_char_pos(chars, state.cursor)
+    if c == 0 {
+        return TextInputState { value: state.value, cursor: 0, placeholder: state.placeholder, focused: state.focused, selection_start: none }
+    }
+    let left = chars.slice(0, c - 1).join("")
+    let right = chars.slice(c, chars.len).join("")
+    return TextInputState { value: "{left}{right}", cursor: c - 1, placeholder: state.placeholder, focused: state.focused, selection_start: none }
+}
 
-pub extern fn text_input_move_right(state: TextInputState) -> TextInputState
+pub fn text_input_delete(state: TextInputState) -> TextInputState {
+    match state.selection_start {
+        Some(sel) => {
+            if sel != state.cursor {
+                return remove_selection(state)
+            }
+        }
+        none => {}
+    }
+    let chars = state.value.chars()
+    let c = clamp_char_pos(chars, state.cursor)
+    if c >= chars.len {
+        return TextInputState { value: state.value, cursor: c, placeholder: state.placeholder, focused: state.focused, selection_start: none }
+    }
+    let left = chars.slice(0, c).join("")
+    let right = chars.slice(c + 1, chars.len).join("")
+    return TextInputState { value: "{left}{right}", cursor: c, placeholder: state.placeholder, focused: state.focused, selection_start: none }
+}
 
-pub extern fn text_input_selected_text(state: TextInputState) -> str?
+pub fn text_input_move_left(state: TextInputState) -> TextInputState {
+    let chars = state.value.chars()
+    let c = clamp_char_pos(chars, state.cursor)
+    let next = if c > 0 {
+        c - 1
+    } else {
+        0
+    }
+    return TextInputState { value: state.value, cursor: next, placeholder: state.placeholder, focused: state.focused, selection_start: none }
+}
 
-// Rendering
-pub extern fn render_node<Msg>(buf: mut buffer.Buffer, area: geometry.Rect, node: Node<Msg>) -> RenderResult
+pub fn text_input_move_right(state: TextInputState) -> TextInputState {
+    let chars = state.value.chars()
+    let c = clamp_char_pos(chars, state.cursor)
+    let next = if c < chars.len {
+        c + 1
+    } else {
+        chars.len
+    }
+    return TextInputState { value: state.value, cursor: next, placeholder: state.placeholder, focused: state.focused, selection_start: none }
+}
+
+pub fn text_input_selected_text(state: TextInputState) -> str? {
+    let raw_sel = state.selection_start?
+    let chars = state.value.chars()
+    let c = clamp_char_pos(chars, state.cursor)
+    let s = clamp_char_pos(chars, raw_sel)
+    if c == s {
+        return none
+    }
+    let lo = c.min(s)
+    let hi = c.max(s)
+    return Some(chars.slice(lo, hi).join(""))
+}
+
+// ---------- Rendering helpers ----------
+fn is_default_style(s: style.Style) -> bool {
+    let fg_reset = match s.fg {
+        style.Color.Reset => true
+        _ => false
+    }
+    let bg_reset = match s.bg {
+        style.Color.Reset => true
+        _ => false
+    }
+    return fg_reset and bg_reset and not s.modifiers.bold and not s.modifiers.dim and not s.modifiers.italic and not s.modifiers.underline and not s.modifiers.blink and not s.modifiers.reverse and not s.modifiers.hidden and not s.modifiers.strikethrough
+}
+
+fn aligned_x(area: geometry.Rect, text_w: i64, alignment: geometry.Alignment) -> i64 {
+    if text_w >= area.width {
+        return area.x
+    }
+    match alignment {
+        geometry.Alignment.Left => return area.x
+        geometry.Alignment.Center => return area.x + (area.width - text_w) / 2
+        geometry.Alignment.Right => return area.x + (area.width - text_w)
+    }
+}
+
+fn border_glyphs(b: BorderStyle) -> (str, str, str, str, str, str) {
+    match b {
+        BorderStyle.Plain => return ("┌", "┐", "└", "┘", "─", "│")
+        BorderStyle.Rounded => return ("╭", "╮", "╰", "╯", "─", "│")
+        BorderStyle.Double => return ("╔", "╗", "╚", "╝", "═", "║")
+        BorderStyle.Thick => return ("┏", "┓", "┗", "┛", "━", "┃")
+        BorderStyle.Ascii => return ("+", "+", "+", "+", "-", "|")
+        BorderStyle.Borderless => return (" ", " ", " ", " ", " ", " ")
+    }
+}
+
+fn is_borderless(b: BorderStyle) -> bool {
+    match b {
+        BorderStyle.Borderless => return true
+        _ => return false
+    }
+}
+
+fn draw_block_frame(buf: mut buffer.Buffer, area: geometry.Rect, spec: Block) -> geometry.Rect {
+    if geometry.rect_is_empty(area) {
+        return area
+    }
+    if not is_default_style(spec.style) {
+        buffer.fill_rect(buf, area, " ", spec.style)
+    }
+    let mut inner = area
+    if not is_borderless(spec.border) and area.width >= 2 and area.height >= 2 {
+        let (tl, tr, bl, br, horiz, vert) = border_glyphs(spec.border)
+        let right = area.x + area.width - 1
+        let bottom = area.y + area.height - 1
+
+        let _ = buffer.set_cell(buf, area.x, area.y, buffer.Cell { symbol: tl, style: spec.border_style })
+        let _ = buffer.set_cell(buf, right, area.y, buffer.Cell { symbol: tr, style: spec.border_style })
+        let _ = buffer.set_cell(buf, area.x, bottom, buffer.Cell { symbol: bl, style: spec.border_style })
+        let _ = buffer.set_cell(buf, right, bottom, buffer.Cell { symbol: br, style: spec.border_style })
+
+        let mut c = area.x + 1
+        while c < right {
+            let _ = buffer.set_cell(buf, c, area.y, buffer.Cell { symbol: horiz, style: spec.border_style })
+            let _ = buffer.set_cell(buf, c, bottom, buffer.Cell { symbol: horiz, style: spec.border_style })
+            c += 1
+        }
+        let mut r = area.y + 1
+        while r < bottom {
+            let _ = buffer.set_cell(buf, area.x, r, buffer.Cell { symbol: vert, style: spec.border_style })
+            let _ = buffer.set_cell(buf, right, r, buffer.Cell { symbol: vert, style: spec.border_style })
+            r += 1
+        }
+
+        match spec.title {
+            Some(t) => {
+                if not t.is_empty() and area.width > 4 {
+                    let label = " {t} "
+                    let max_w = area.width - 4
+                    let shown = buffer.truncate_to_width(label, max_w)
+                    let sw = buffer.display_width(shown)
+                    let title_zone = geometry.rect(area.x + 2, area.y, max_w, 1)
+                    let tx = aligned_x(title_zone, sw, spec.title_alignment)
+                    let _ = buffer.write_styled(buf, tx, area.y, shown, spec.border_style, max_w)
+                }
+            }
+            none => {}
+        }
+
+        inner = layout.inner(area, geometry.padding_all(1))
+    }
+    return layout.inner(inner, spec.padding)
+}
+
+fn char_wrap_lines(text: str, max_width: i64) -> [str] {
+    if max_width <= 0 {
+        return []
+    }
+    let mut out: [str] = []
+    for raw in text.split("\n") {
+        if raw.is_empty() {
+            out.push("")
+        } else {
+            let mut seg: [str] = []
+            let mut seg_w = 0
+            for ch in raw.chars() {
+                let cw = buffer.display_width(ch)
+                if cw > 0 and seg_w > 0 and seg_w + cw > max_width {
+                    out.push(seg.join(""))
+                    seg = []
+                    seg_w = 0
+                }
+                if cw <= max_width {
+                    seg.push(ch)
+                    seg_w += cw
+                }
+            }
+            if not seg.is_empty() {
+                out.push(seg.join(""))
+            }
+        }
+    }
+    return out
+}
+
+fn render_paragraph(buf: mut buffer.Buffer, area: geometry.Rect, spec: Paragraph) {
+    if geometry.rect_is_empty(area) {
+        return
+    }
+    if not is_default_style(spec.style) {
+        buffer.fill_rect(buf, area, " ", spec.style)
+    }
+    let lines = match spec.wrap {
+        WrapMode.NoWrap => spec.text.split("\n")
+        WrapMode.Word => buffer.wrap_text(spec.text, area.width)
+        WrapMode.Char => char_wrap_lines(spec.text, area.width)
+    }
+    let mut row = 0
+    while row < area.height {
+        let idx = spec.scroll_offset + row
+        if idx < lines.len {
+            let line = buffer.truncate_to_width(lines[idx], area.width)
+            let lw = buffer.display_width(line)
+            let x = aligned_x(area, lw, spec.alignment)
+            let _ = buffer.write_styled(buf, x, area.y + row, line, spec.style, area.width)
+        }
+        row += 1
+    }
+}
+
+fn render_list(buf: mut buffer.Buffer, area: geometry.Rect, items: [ListItem], state: ListState, highlight_style: style.Style) {
+    if geometry.rect_is_empty(area) or items.is_empty() {
+        return
+    }
+    let hl = if is_default_style(highlight_style) {
+        style.reverse(style.default_style())
+    } else {
+        highlight_style
+    }
+    let mut offset = state.scroll_offset
+    match state.selected {
+        Some(sel) => {
+            if sel < offset {
+                offset = sel
+            } else if sel >= offset + area.height {
+                offset = sel - area.height + 1
+            }
+        }
+        none => {}
+    }
+
+    let mut row = 0
+    while row < area.height {
+        let idx = offset + row
+        if idx < items.len {
+            let item = items[idx]
+            let is_sel = match state.selected {
+                Some(sel) => sel == idx
+                none => false
+            }
+            let row_rect = geometry.rect(area.x, area.y + row, area.width, 1)
+            let st = if is_sel {
+                style.merge(item.style, hl)
+            } else {
+                item.style
+            }
+            let prefix = if is_sel {
+                "> "
+            } else {
+                "  "
+            }
+            if is_sel or not is_default_style(st) {
+                buffer.fill_rect(buf, row_rect, " ", st)
+            }
+            let _ = buffer.write_styled(buf, area.x, area.y + row, "{prefix}{item.text}", st, area.width)
+        }
+        row += 1
+    }
+}
+
+fn render_table(buf: mut buffer.Buffer, area: geometry.Rect, columns: [TableColumn], rows: [TableRow], state: TableState, highlight_style: style.Style) {
+    if geometry.rect_is_empty(area) or columns.is_empty() {
+        return
+    }
+    let mut constraints: [layout.Constraint] = []
+    for col in columns {
+        constraints.push(col.constraint)
+    }
+    let header_rect = geometry.rect(area.x, area.y, area.width, 1)
+    let col_rects = layout.split_horizontal(constraints, header_rect, 1)
+    let header_style = style.bold(style.default_style())
+
+    let mut ci = 0
+    while ci < columns.len and ci < col_rects.len {
+        let cr = col_rects[ci]
+        let shown = buffer.truncate_to_width(columns[ci].header, cr.width)
+        let x = aligned_x(cr, buffer.display_width(shown), columns[ci].alignment)
+        let _ = buffer.write_styled(buf, x, area.y, shown, header_style, cr.width)
+        ci += 1
+    }
+
+    if area.height < 2 {
+        return
+    }
+
+    let mut data_start_y = area.y + 1
+    if area.height >= 3 {
+        let sep_rect = geometry.rect(area.x, area.y + 1, area.width, 1)
+        buffer.fill_rect(buf, sep_rect, "─", style.dim(style.default_style()))
+        data_start_y = area.y + 2
+    }
+
+    let data_height = area.y + area.height - data_start_y
+    if data_height <= 0 or rows.is_empty() {
+        return
+    }
+
+    let hl = if is_default_style(highlight_style) {
+        style.reverse(style.default_style())
+    } else {
+        highlight_style
+    }
+    let mut offset = state.scroll_offset
+    match state.selected_row {
+        Some(sel) => {
+            if sel < offset {
+                offset = sel
+            } else if sel >= offset + data_height {
+                offset = sel - data_height + 1
+            }
+        }
+        none => {}
+    }
+
+    let mut r = 0
+    while r < data_height {
+        let idx = offset + r
+        if idx < rows.len {
+            let tr = rows[idx]
+            let is_sel = match state.selected_row {
+                Some(sel) => sel == idx
+                none => false
+            }
+            let y = data_start_y + r
+            let st = if is_sel {
+                style.merge(tr.style, hl)
+            } else {
+                tr.style
+            }
+            if is_sel or not is_default_style(st) {
+                buffer.fill_rect(buf, geometry.rect(area.x, y, area.width, 1), " ", st)
+            }
+            let mut cj = 0
+            while cj < columns.len and cj < col_rects.len and cj < tr.cells.len {
+                let cr = col_rects[cj]
+                let shown = buffer.truncate_to_width(tr.cells[cj], cr.width)
+                let x = aligned_x(cr, buffer.display_width(shown), columns[cj].alignment)
+                let _ = buffer.write_styled(buf, x, y, shown, st, cr.width)
+                cj += 1
+            }
+        }
+        r += 1
+    }
+}
+
+fn render_text_input(buf: mut buffer.Buffer, area: geometry.Rect, state: TextInputState, s: style.Style) -> geometry.Position? {
+    if geometry.rect_is_empty(area) {
+        return none
+    }
+    let row_rect = geometry.rect(area.x, area.y, area.width, 1)
+    buffer.fill_rect(buf, row_rect, " ", s)
+
+    if state.value.is_empty() {
+        if not state.placeholder.is_empty() {
+            let ph_style = style.dim(s)
+            let _ = buffer.write_styled(buf, area.x, area.y, state.placeholder, ph_style, area.width)
+        }
+        if state.focused {
+            return Some(geometry.position(area.x, area.y))
+        }
+        return none
+    }
+
+    let chars = state.value.chars()
+    let c = clamp_char_pos(chars, state.cursor)
+    // Determine horizontal character scroll so cursor stays within [0, area.width - 1].
+    let mut start_idx = 0
+    let mut cursor_col = buffer.display_width(chars.slice(0, c).join(""))
+    let max_cursor_col = if area.width > 1 {
+        area.width - 1
+    } else {
+        0
+    }
+    while cursor_col > max_cursor_col and start_idx < c {
+        cursor_col -= buffer.display_width(chars[start_idx])
+        start_idx += 1
+    }
+
+    let sel_lo = match state.selection_start {
+        Some(sel) => c.min(clamp_char_pos(chars, sel))
+        none => -1
+    }
+    let sel_hi = match state.selection_start {
+        Some(sel) => c.max(clamp_char_pos(chars, sel))
+        none => -1
+    }
+    let sel_style = style.reverse(s)
+
+    let mut col_offset = 0
+    let mut idx = start_idx
+    while idx < chars.len and col_offset < area.width {
+        let ch = chars[idx]
+        let cw = buffer.display_width(ch)
+        if col_offset + cw <= area.width {
+            let in_sel = sel_lo >= 0 and idx >= sel_lo and idx < sel_hi
+            let cst = if in_sel {
+                sel_style
+            } else {
+                s
+            }
+            let wrote = buffer.write_styled(buf, area.x + col_offset, area.y, ch, cst, area.width - col_offset)
+            col_offset += wrote
+        } else {
+            idx = chars.len
+        }
+        idx += 1
+    }
+
+    if state.focused {
+        let cx = area.x + cursor_col.min(max_cursor_col).max(0)
+        return Some(geometry.position(cx, area.y))
+    }
+    return none
+}
+
+fn render_gauge(buf: mut buffer.Buffer, area: geometry.Rect, spec: Gauge) {
+    if geometry.rect_is_empty(area) {
+        return
+    }
+    let filled = i64(spec.ratio * f64(area.width) + 0.5).min(area.width).max(0)
+    let bar_st = if is_default_style(spec.bar_style) {
+        style.fg(style.default_style(), style.Color.Green)
+    } else {
+        spec.bar_style
+    }
+    let track_st = if is_default_style(spec.track_style) {
+        style.dim(style.default_style())
+    } else {
+        spec.track_style
+    }
+
+    let mut c = 0
+    while c < area.width {
+        let sym = if c < filled {
+            "█"
+        } else {
+            "░"
+        }
+        let st = if c < filled {
+            bar_st
+        } else {
+            track_st
+        }
+        let _ = buffer.set_cell(buf, area.x + c, area.y, buffer.Cell { symbol: sym, style: st })
+        c += 1
+    }
+
+    let pct = i64(spec.ratio * 100.0 + 0.5)
+    let label = match spec.label {
+        Some(l) => l
+        none => "{pct}%"
+    }
+    let lw = buffer.display_width(label)
+    if lw <= area.width {
+        let lx = aligned_x(area, lw, geometry.Alignment.Center)
+        let _ = buffer.write_styled(buf, lx, area.y, label, style.bold(style.reverse(style.default_style())), area.width)
+    }
+}
+
+fn render_tabs(buf: mut buffer.Buffer, area: geometry.Rect, spec: Tabs) {
+    if geometry.rect_is_empty(area) or spec.titles.is_empty() {
+        return
+    }
+    let hl = if is_default_style(spec.highlight_style) {
+        style.bold(style.reverse(spec.style))
+    } else {
+        spec.highlight_style
+    }
+    if not is_default_style(spec.style) {
+        buffer.fill_rect(buf, geometry.rect(area.x, area.y, area.width, 1), " ", spec.style)
+    }
+    let mut x = area.x
+    let limit = area.x + area.width
+    let mut i = 0
+    while i < spec.titles.len and x < limit {
+        if i > 0 and x + 3 <= limit {
+            x += buffer.write_styled(buf, x, area.y, " │ ", style.dim(spec.style), limit - x)
+        }
+        let label = " {spec.titles[i]} "
+        let st = if i == spec.selected {
+            hl
+        } else {
+            spec.style
+        }
+        x += buffer.write_styled(buf, x, area.y, label, st, limit - x)
+        i += 1
+    }
+}
+
+fn infer_child_constraint<Msg>(node: Node<Msg>, vertical: bool) -> layout.Constraint {
+    match node {
+        Node.Spacer(w) => return layout.Constraint.Fill(w)
+        Node.Text(_, _) => {
+            if vertical {
+                return layout.Constraint.Fixed(1)
+            }
+            return layout.Constraint.Fill(1)
+        }
+        Node.Button(_, _, _, _) => {
+            if vertical {
+                return layout.Constraint.Fixed(1)
+            }
+            return layout.Constraint.Fill(1)
+        }
+        Node.Checkbox(_, _, _, _) => {
+            if vertical {
+                return layout.Constraint.Fixed(1)
+            }
+            return layout.Constraint.Fill(1)
+        }
+        Node.TextInput(_, _) => {
+            if vertical {
+                return layout.Constraint.Fixed(1)
+            }
+            return layout.Constraint.Fill(1)
+        }
+        Node.Gauge(_) => {
+            if vertical {
+                return layout.Constraint.Fixed(1)
+            }
+            return layout.Constraint.Fill(1)
+        }
+        Node.Tabs(_, _) => {
+            if vertical {
+                return layout.Constraint.Fixed(1)
+            }
+            return layout.Constraint.Fill(1)
+        }
+        Node.Focusable(_, children) => {
+            if children.len == 1 {
+                return infer_child_constraint<Msg>(children[0], vertical)
+            }
+            return layout.Constraint.Fill(1)
+        }
+        _ => return layout.Constraint.Fill(1)
+    }
+}
+
+fn resolve_container_layout<Msg>(spec: layout.Layout, children: [Node<Msg>], vertical: bool) -> layout.Layout {
+    if not spec.constraints.is_empty() {
+        return spec
+    }
+    let mut inferred: [layout.Constraint] = []
+    for child in children {
+        inferred.push(infer_child_constraint<Msg>(child, vertical))
+    }
+    return layout.Layout { direction: if vertical {
+        layout.Direction.Vertical
+    } else {
+        layout.Direction.Horizontal
+    }, constraints: inferred, margin: spec.margin, spacing: spec.spacing }
+}
+
+fn merge_render_results(a: RenderResult, b: RenderResult) -> RenderResult {
+    let mut hits = a.hits
+    for h in b.hits {
+        hits.push(h)
+    }
+    let cur = match b.cursor {
+        Some(p) => Some(p)
+        none => a.cursor
+    }
+    return RenderResult { hits: hits, cursor: cur }
+}
+
+pub fn render_node<Msg>(buf: mut buffer.Buffer, area: geometry.Rect, node: Node<Msg>) -> RenderResult {
+    if geometry.rect_is_empty(area) {
+        return RenderResult {}
+    }
+    match node {
+        Node.Empty => return RenderResult {}
+        Node.Spacer(_) => return RenderResult {}
+        Node.Text(content, s) => {
+            let _ = buffer.write_styled(buf, area.x, area.y, content, s, area.width)
+            return RenderResult {}
+        }
+        Node.Paragraph(spec) => {
+            render_paragraph(buf, area, spec)
+            return RenderResult {}
+        }
+        Node.Focusable(id, children) => {
+            let mut acc = RenderResult { hits: [HitRegion { id: id, area: area }], cursor: none }
+            for child in children {
+                let sub = render_node<Msg>(buf, area, child)
+                acc = merge_render_results(acc, sub)
+            }
+            return acc
+        }
+        Node.Block(spec, children) => {
+            let inner = draw_block_frame(buf, area, spec)
+            let mut acc = RenderResult {}
+            for child in children {
+                let sub = render_node<Msg>(buf, inner, child)
+                acc = merge_render_results(acc, sub)
+            }
+            return acc
+        }
+        Node.Padding(pad, children) => {
+            let inner = layout.inner(area, pad)
+            let mut acc = RenderResult {}
+            for child in children {
+                let sub = render_node<Msg>(buf, inner, child)
+                acc = merge_render_results(acc, sub)
+            }
+            return acc
+        }
+        Node.Column(spec, children) => {
+            let resolved = resolve_container_layout<Msg>(spec, children, true)
+            let rects = layout.split(resolved, area)
+            let mut acc = RenderResult {}
+            let mut i = 0
+            while i < children.len and i < rects.len {
+                let sub = render_node<Msg>(buf, rects[i], children[i])
+                acc = merge_render_results(acc, sub)
+                i += 1
+            }
+            return acc
+        }
+        Node.Row(spec, children) => {
+            let resolved = resolve_container_layout<Msg>(spec, children, false)
+            let rects = layout.split(resolved, area)
+            let mut acc = RenderResult {}
+            let mut i = 0
+            while i < children.len and i < rects.len {
+                let sub = render_node<Msg>(buf, rects[i], children[i])
+                acc = merge_render_results(acc, sub)
+                i += 1
+            }
+            return acc
+        }
+        Node.List(items, state, hl) => {
+            render_list(buf, area, items, state, hl)
+            return RenderResult {}
+        }
+        Node.Table(cols, rows, state, hl) => {
+            render_table(buf, area, cols, rows, state, hl)
+            return RenderResult {}
+        }
+        Node.TextInput(state, s) => {
+            let cur = render_text_input(buf, area, state, s)
+            return RenderResult { hits: [], cursor: cur }
+        }
+        Node.Button(label, _, s, focused) => {
+            let st = if focused {
+                style.bold(style.reverse(s))
+            } else {
+                s
+            }
+            let _ = buffer.write_styled(buf, area.x, area.y, "[ {label} ]", st, area.width)
+            return RenderResult {}
+        }
+        Node.Checkbox(label, checked, _, s) => {
+            let mark = if checked {
+                "[x]"
+            } else {
+                "[ ]"
+            }
+            let _ = buffer.write_styled(buf, area.x, area.y, "{mark} {label}", s, area.width)
+            return RenderResult {}
+        }
+        Node.Gauge(spec) => {
+            render_gauge(buf, area, spec)
+            return RenderResult {}
+        }
+        Node.Tabs(spec, _) => {
+            render_tabs(buf, area, spec)
+            return RenderResult {}
+        }
+        Node.Modal(spec, children) => {
+            if not is_default_style(spec.backdrop_style) {
+                buffer.set_style(buf, area, spec.backdrop_style)
+            }
+            let dialog = layout.center(area, spec.width, spec.height)
+            buffer.clear_area(buf, dialog)
+            let frame = Block { title: spec.title, title_alignment: geometry.Alignment.Center, border: BorderStyle.Rounded, padding: geometry.padding_xy(1, 0) }
+            let inner = draw_block_frame(buf, dialog, frame)
+            let mut acc = RenderResult {}
+            for child in children {
+                let sub = render_node<Msg>(buf, inner, child)
+                acc = merge_render_results(acc, sub)
+            }
+            return acc
+        }
+    }
+}
+
+// ---------- Declarative mouse hit-to-message dispatch ----------
+fn hit_tabs_index(area: geometry.Rect, spec: Tabs, pos: geometry.Position) -> i64? {
+    if pos.row != area.y or pos.col < area.x or pos.col >= area.x + area.width {
+        return none
+    }
+    let mut x = area.x
+    let mut i = 0
+    while i < spec.titles.len {
+        if i > 0 {
+            x += 3
+        }
+        let w = buffer.display_width(" {spec.titles[i]} ")
+        if pos.col >= x and pos.col < x + w {
+            return Some(i)
+        }
+        x += w
+        i += 1
+    }
+    return none
+}
+
+pub fn hit_message<Msg>(area: geometry.Rect, node: Node<Msg>, pos: geometry.Position) -> Msg? {
+    if not geometry.rect_contains(area, pos) {
+        return none
+    }
+    match node {
+        Node.Button(_, on_press, _, _) => {
+            if pos.row == area.y {
+                return Some(on_press)
+            }
+            return none
+        }
+        Node.Checkbox(_, _, on_toggle, _) => {
+            if pos.row == area.y {
+                return Some(on_toggle)
+            }
+            return none
+        }
+        Node.Tabs(spec, tab_msgs) => {
+            match hit_tabs_index(area, spec, pos) {
+                Some(idx) => {
+                    if idx >= 0 and idx < tab_msgs.len {
+                        return Some(tab_msgs[idx])
+                    }
+                    return none
+                }
+                none => return none
+            }
+        }
+        Node.Focusable(_, children) => {
+            let mut i = children.len - 1
+            while i >= 0 {
+                match hit_message<Msg>(area, children[i], pos) {
+                    Some(m) => return Some(m)
+                    none => {}
+                }
+                i -= 1
+            }
+            return none
+        }
+        Node.Block(spec, children) => {
+            let mut inner = area
+            if not is_borderless(spec.border) and area.width >= 2 and area.height >= 2 {
+                inner = layout.inner(area, geometry.padding_all(1))
+            }
+            inner = layout.inner(inner, spec.padding)
+            let mut i = children.len - 1
+            while i >= 0 {
+                match hit_message<Msg>(inner, children[i], pos) {
+                    Some(m) => return Some(m)
+                    none => {}
+                }
+                i -= 1
+            }
+            return none
+        }
+        Node.Padding(pad, children) => {
+            let inner = layout.inner(area, pad)
+            let mut i = children.len - 1
+            while i >= 0 {
+                match hit_message<Msg>(inner, children[i], pos) {
+                    Some(m) => return Some(m)
+                    none => {}
+                }
+                i -= 1
+            }
+            return none
+        }
+        Node.Column(spec, children) => {
+            let resolved = resolve_container_layout<Msg>(spec, children, true)
+            let rects = layout.split(resolved, area)
+            let mut i = children.len - 1
+            while i >= 0 {
+                if i < rects.len {
+                    match hit_message<Msg>(rects[i], children[i], pos) {
+                        Some(m) => return Some(m)
+                        none => {}
+                    }
+                }
+                i -= 1
+            }
+            return none
+        }
+        Node.Row(spec, children) => {
+            let resolved = resolve_container_layout<Msg>(spec, children, false)
+            let rects = layout.split(resolved, area)
+            let mut i = children.len - 1
+            while i >= 0 {
+                if i < rects.len {
+                    match hit_message<Msg>(rects[i], children[i], pos) {
+                        Some(m) => return Some(m)
+                        none => {}
+                    }
+                }
+                i -= 1
+            }
+            return none
+        }
+        Node.Modal(spec, children) => {
+            let dialog = layout.center(area, spec.width, spec.height)
+            let inner = layout.inner(layout.inner(dialog, geometry.padding_all(1)), geometry.padding_xy(1, 0))
+            let mut i = children.len - 1
+            while i >= 0 {
+                match hit_message<Msg>(inner, children[i], pos) {
+                    Some(m) => return Some(m)
+                    none => {}
+                }
+                i -= 1
+            }
+            return none
+        }
+        _ => return none
+    }
+}
+
+enum TestMsg {
+    Click
+    Toggle
+    SelectTab(i64)
+}
+
+test "focus order, hit testing, list/table/text_input state helpers" {
+    let f0 = FocusOrder { ids: [FocusId { id: "a" }, FocusId { id: "b" }, FocusId { id: "c" }] }
+    let f1 = focus_next(f0)
+    assert match f1.active {
+        Some(x) => x.id == "a"
+        none => false
+    }
+    let f2 = focus_next(f1)
+    assert match f2.active {
+        Some(x) => x.id == "b"
+        none => false
+    }
+    let f3 = focus_prev(f1)
+    assert match f3.active {
+        Some(x) => x.id == "c"
+        none => false
+    }
+    let f4 = focus_set(f0, FocusId { id: "b" })
+    assert match f4.active {
+        Some(x) => x.id == "b"
+        none => false
+    }
+    // Z-order hit testing (last wins)
+    let hits = [HitRegion { id: FocusId { id: "bg" }, area: geometry.rect(0, 0, 20, 10) }, HitRegion { id: FocusId { id: "modal" }, area: geometry.rect(5, 2, 10, 5) }]
+    assert match hit_test(hits, geometry.position(7, 3)) {
+        Some(h) => h.id == "modal"
+        none => false
+    }
+    assert match hit_test(hits, geometry.position(1, 1)) {
+        Some(h) => h.id == "bg"
+        none => false
+    }
+    // List & Table wrapping navigation
+    let ls1 = list_select_next(ListState {}, 3)
+    let ls2 = list_select_prev(ls1, 3)
+    assert match ls2.selected {
+        Some(i) => i == 2
+        none => false
+    }
+    let ts1 = table_select_next(TableState { selected_row: Some(1) }, 2)
+    assert match ts1.selected_row {
+        Some(i) => i == 0
+        none => false
+    }
+    // Unicode-safe TextInput editing & selection
+    let mut ti = TextInputState { focused: true }
+    ti = text_input_insert(ti, "안녕A")
+    assert ti.value == "안녕A" and ti.cursor == 3
+    ti = text_input_move_left(ti)
+    ti = text_input_insert(ti, "!")
+    assert ti.value == "안녕!A" and ti.cursor == 3
+    ti = text_input_backspace(ti)
+    assert ti.value == "안녕A" and ti.cursor == 2
+    ti = text_input_delete(ti)
+    assert ti.value == "안녕" and ti.cursor == 2
+
+    let sel_ti = TextInputState { value: "한글테스트", cursor: 4, selection_start: Some(1) }
+    assert match text_input_selected_text(sel_ti) {
+        Some(s) => s == "글테스"
+        none => false
+    }
+    let replaced = text_input_insert(sel_ti, "!")
+    assert replaced.value == "한!트" and replaced.cursor == 2
+}
+
+test "widget tree rendering and hit_message dispatch" {
+    let area = geometry.rect(0, 0, 40, 12)
+    let mut buf = buffer.new_buffer(area)
+    let tree: Node<TestMsg> = block(Some("Panel"), column([tabs(Tabs { titles: ["One", "Two"], selected: 1 }, [TestMsg.SelectTab(0), TestMsg.SelectTab(1)]), focusable(FocusId { id: "inp" }, text_input(TextInputState { value: "abc", cursor: 3, focused: true })), row([button("OK", TestMsg.Click, true), checkbox("Done", true, TestMsg.Toggle)]), gauge(Gauge { ratio: 0.5 })]))
+
+    let rr = render_node(buf, area, tree)
+    assert rr.hits.len == 1
+    assert rr.hits[0].id.id == "inp"
+    assert match rr.cursor {
+        Some(pos) => pos.col == 4 and pos.row == 2
+        none => false
+    }
+    // Clicking tab "Two" dispatches SelectTab(1)
+    assert match hit_message(area, tree, geometry.position(10, 1)) {
+        Some(TestMsg.SelectTab(idx)) => idx == 1
+        _ => false
+    }
+    // Clicking button "OK" dispatches Click
+    assert match hit_message(area, tree, geometry.position(2, 3)) {
+        Some(TestMsg.Click) => true
+        _ => false
+    }
+}

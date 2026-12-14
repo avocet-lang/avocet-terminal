@@ -1,7 +1,9 @@
-// High-level TUI application runtime (MVU and immediate rendering modes).
+// High-level TUI application runtime (Session-based MVU and immediate rendering modes).
+use cursor
 use error
 use event
 use geometry
+use terminal
 use tui.buffer as buffer
 use tui.widget as widget
 
@@ -25,7 +27,7 @@ pub struct App<State, Msg> {
     pub update: fn(State, Msg) -> Transition<State>
     pub view: fn(State) -> widget.Node<Msg>
     pub map_event: fn(event.Event) -> Msg?
-    pub on_tick: (fn() -> Msg)? = none
+    pub on_tick: fn() -> Msg?
     pub config: AppConfig = AppConfig {}
 }
 
@@ -35,6 +37,159 @@ pub struct Frame {
     pub cursor: geometry.Position? = none
 }
 
+pub struct Session {
+    term: terminal.Terminal
+    config: AppConfig
+    area: geometry.Rect
+    prev: buffer.Buffer
+    curr: buffer.Buffer
+    cursor_visible: bool
+    last_diff_cells: i64
+}
+
+fn to_terminal_config(cfg: AppConfig) -> terminal.TerminalConfig {
+    return terminal.TerminalConfig { raw_mode: true, alternate_screen: cfg.alternate_screen, hide_cursor: true, mouse_capture: cfg.mouse_capture, bracketed_paste: cfg.bracketed_paste, focus_events: cfg.focus_events, enhanced_keyboard: cfg.enhanced_keyboard }
+}
+
+fn apply_hardware_cursor(term: mut terminal.Terminal, target: geometry.Position?, cursor_visible: mut bool) -> Result<(), error.ConsoleError> {
+    match target {
+        Some(pos) => {
+            cursor.move_to_pos(term, pos)?
+            if not cursor_visible {
+                cursor.show(term)?
+                cursor_visible = true
+            }
+            terminal.flush(term)?
+        }
+        none => {
+            if cursor_visible {
+                cursor.hide(term)?
+                terminal.flush(term)?
+                cursor_visible = false
+            }
+        }
+    }
+    return Ok(())
+}
+
+fn is_left_click_pos(ev: event.Event) -> geometry.Position? {
+    match ev {
+        event.Event.Mouse(m) => match m.kind {
+            event.MouseEventKind.Down(event.MouseButton.Left) => return Some(m.position)
+            _ => return none
+        }
+        _ => return none
+    }
+}
+
+// ---------- Session-based TUI Runtime (native-compiled MVU & Immediate modes) ----------
+pub fn begin(config: AppConfig = AppConfig {}) -> Result<Session, error.ConsoleError> {
+    let term = terminal.open_with_config(to_terminal_config(config))?
+    let sz = terminal.size(term)?
+    let area = geometry.rect_from_size(sz)
+    return Ok(Session { term: term, config: config, area: area, prev: buffer.new_buffer(area), curr: buffer.new_buffer(area), cursor_visible: false, last_diff_cells: 0 })
+}
+
+pub fn end(session: mut Session) {
+    let mut t = session.term
+    terminal.restore(t)
+    session.term = t
+    session.cursor_visible = false
+}
+
+pub fn area(session: Session) -> geometry.Rect {
+    return session.area
+}
+
+pub fn last_diff_count(session: Session) -> i64 {
+    return session.last_diff_cells
+}
+
+pub fn new_frame(session: Session) -> Frame {
+    return Frame { area: session.area, buffer: buffer.new_buffer(session.area), cursor: none }
+}
+
+pub fn render_tree<Msg>(session: mut Session, tree: widget.Node<Msg>) -> Result<widget.RenderResult, error.ConsoleError> {
+    let mut curr = session.curr
+    let mut t = session.term
+    let mut vis = session.cursor_visible
+
+    buffer.clear(curr)
+    let rr = widget.render_node<Msg>(curr, session.area, tree)
+    let diffs = buffer.diff(session.prev, curr)
+    session.last_diff_cells = diffs.len
+    if not diffs.is_empty() {
+        buffer.render_diff(t, diffs)?
+        session.prev = curr
+    }
+    apply_hardware_cursor(t, rr.cursor, vis)?
+
+    session.curr = curr
+    session.term = t
+    session.cursor_visible = vis
+    return Ok(rr)
+}
+
+pub fn render_frame(session: mut Session, frame: Frame) -> Result<(), error.ConsoleError> {
+    let mut t = session.term
+    let mut vis = session.cursor_visible
+
+    let diffs = buffer.diff(session.prev, frame.buffer)
+    session.last_diff_cells = diffs.len
+    if not diffs.is_empty() {
+        buffer.render_diff(t, diffs)?
+        session.prev = frame.buffer
+    }
+    apply_hardware_cursor(t, frame.cursor, vis)?
+
+    session.term = t
+    session.cursor_visible = vis
+    return Ok(())
+}
+
+pub fn next_event(session: mut Session) -> Result<event.Event?, error.ConsoleError> {
+    let mut t = session.term
+    let polled = event.poll(t, session.config.tick_rate_ms)?
+    match polled {
+        Some(ev) => {
+            match ev {
+                event.Event.Resize(new_sz) => {
+                    let next_area = geometry.rect_from_size(new_sz)
+                    let mut prev = session.prev
+                    let mut curr = session.curr
+                    buffer.resize(prev, next_area)
+                    buffer.clear(prev)
+                    buffer.resize(curr, next_area)
+                    terminal.clear(t, terminal.ClearMode.All)?
+                    terminal.flush(t)?
+                    session.area = next_area
+                    session.prev = prev
+                    session.curr = curr
+                }
+                _ => {}
+            }
+            session.term = t
+            return Ok(Some(ev))
+        }
+        none => {
+            session.term = t
+            return Ok(none)
+        }
+    }
+}
+
+pub fn dispatch_click<Msg>(session: Session, tree: widget.Node<Msg>, ev: event.Event) -> Msg? {
+    match is_left_click_pos(ev) {
+        Some(pos) => return widget.hit_message<Msg>(session.area, tree, pos)
+        none => return none
+    }
+}
+
+// Higher-order runner signatures remain `extern` because Avocet's current native backend
+// reports `E4017` for function values returning or receiving compound heap types (`Buffer`,
+// `Frame`, `Node<Msg>`) and for package-module async poll frames with FFI calls.
+// Use `begin` / `defer end` / `render_tree` / `render_frame` / `next_event` / `dispatch_click`
+// for full native-compiled MVU and immediate-mode applications.
 pub extern fn run<State, Msg>(app: App<State, Msg>) -> Result<State, error.ConsoleError>
 
 pub extern async fn run_async<State, Msg>(app: App<State, Msg>) -> Result<State, error.ConsoleError>
@@ -42,3 +197,45 @@ pub extern async fn run_async<State, Msg>(app: App<State, Msg>) -> Result<State,
 pub extern fn run_immediate<State>(initial: State, config: AppConfig, draw: fn(State, Frame) -> Frame, on_event: fn(State, event.Event) -> Transition<State>) -> Result<State, error.ConsoleError>
 
 pub extern async fn run_immediate_async<State>(initial: State, config: AppConfig, draw: fn(State, Frame) -> Frame, on_event: fn(State, event.Event) -> Transition<State>) -> Result<State, error.ConsoleError>
+
+enum CounterMsg {
+    Inc
+    Quit
+}
+
+fn counter_update(s: i64, m: CounterMsg) -> Transition<i64> {
+    match m {
+        CounterMsg.Inc => return Transition.Continue(s + 1)
+        CounterMsg.Quit => return Transition.Exit(s)
+    }
+}
+
+fn counter_view(s: i64) -> widget.Node<CounterMsg> {
+    return widget.column([widget.text("Count: {s}"), widget.button("Inc", CounterMsg.Inc, true)])
+}
+
+test "MVU transitions, declarative tree rendering, and click dispatch" {
+    let cfg = AppConfig {}
+    assert cfg.alternate_screen
+    assert cfg.tick_rate_ms == 16
+
+    let next = match counter_update(0, CounterMsg.Inc) {
+        Transition.Continue(v) => v
+        Transition.Exit(v) => v
+    }
+    assert next == 1
+
+    let area = geometry.rect(0, 0, 30, 6)
+    let mut buf = buffer.new_buffer(area)
+    let tree = counter_view(next)
+    let _ = widget.render_node(buf, area, tree)
+    let click_ev = event.Event.Mouse(event.MouseEvent { kind: event.MouseEventKind.Down(event.MouseButton.Left), position: geometry.position(1, 1) })
+    let hit = match is_left_click_pos(click_ev) {
+        Some(pos) => widget.hit_message(area, tree, pos)
+        none => none
+    }
+    assert match hit {
+        Some(CounterMsg.Inc) => true
+        _ => false
+    }
+}

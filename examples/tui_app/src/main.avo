@@ -1,0 +1,415 @@
+// Declarative MVU TUI example showcasing Phase 4 widgets, focus, and app.Session runtime.
+use avocet_console.error as error
+use avocet_console.event as event
+use avocet_console.geometry as geometry
+use avocet_console.style as style
+use avocet_console.tui.app as app
+use avocet_console.tui.buffer as buffer
+use avocet_console.tui.layout as layout
+use avocet_console.tui.widget as ui
+
+struct TaskItem {
+    title: str
+    done: bool
+}
+
+struct AppState {
+    active_tab: i64 = 0
+    tasks: [TaskItem] = []
+    list_state: ui.ListState = ui.ListState { selected: Some(0) }
+    table_state: ui.TableState = ui.TableState { selected_row: Some(0) }
+    input: ui.TextInputState = ui.TextInputState { placeholder: "새 작업 입력 후 Enter..." }
+    focus: ui.FocusOrder = ui.FocusOrder { ids: [ui.FocusId { id: "input" }, ui.FocusId { id: "list" }, ui.FocusId { id: "add_btn" }], active: Some(ui.FocusId { id: "list" }) }
+    show_completed: bool = true
+    show_modal: bool = false
+}
+
+enum Msg {
+    SelectTab(i64)
+    FocusNext
+    FocusPrev
+    MoveUp
+    MoveDown
+    InputChar(str)
+    InputBackspace
+    InputDelete
+    InputLeft
+    InputRight
+    AddTask
+    ToggleSelected
+    ToggleShowCompleted
+    ToggleModal
+    Quit
+}
+
+fn initial_state() -> AppState {
+    let tasks = [TaskItem { title: "Phase 1: 크로스 플랫폼 네이티브 터미널 I/O", done: true }, TaskItem { title: "Phase 2: 키보드·마우스 이벤트 및 클립보드", done: true }, TaskItem { title: "Phase 3: 유니코드 폭·레이아웃·차분 렌더러", done: true }, TaskItem { title: "Phase 4: 고수준 위젯 및 MVU 런타임", done: false }]
+    return AppState { tasks: tasks }
+}
+
+fn active_focus_id(order: ui.FocusOrder) -> str {
+    match order.active {
+        Some(f) => return f.id
+        none => return ""
+    }
+}
+
+fn sync_input_focus(state: AppState) -> AppState {
+    let mut next = state
+    let is_inp = active_focus_id(next.focus) == "input"
+    next.input = ui.TextInputState { value: next.input.value, cursor: next.input.cursor, placeholder: next.input.placeholder, focused: is_inp and not next.show_modal, selection_start: next.input.selection_start }
+    return next
+}
+
+fn update(state: AppState, msg: Msg) -> app.Transition<AppState> {
+    let mut s = state
+    match msg {
+        Msg.SelectTab(idx) => {
+            s.active_tab = idx
+            return app.Transition.Continue(sync_input_focus(s))
+        }
+        Msg.FocusNext => {
+            s.focus = ui.focus_next(s.focus)
+            return app.Transition.Continue(sync_input_focus(s))
+        }
+        Msg.FocusPrev => {
+            s.focus = ui.focus_prev(s.focus)
+            return app.Transition.Continue(sync_input_focus(s))
+        }
+        Msg.MoveUp => {
+            if s.active_tab == 0 {
+                s.list_state = ui.list_select_prev(s.list_state, s.tasks.len)
+            } else {
+                s.table_state = ui.table_select_prev(s.table_state, s.tasks.len)
+            }
+            return app.Transition.Continue(s)
+        }
+        Msg.MoveDown => {
+            if s.active_tab == 0 {
+                s.list_state = ui.list_select_next(s.list_state, s.tasks.len)
+            } else {
+                s.table_state = ui.table_select_next(s.table_state, s.tasks.len)
+            }
+            return app.Transition.Continue(s)
+        }
+        Msg.InputChar(ch) => {
+            s.input = ui.text_input_insert(s.input, ch)
+            return app.Transition.Continue(s)
+        }
+        Msg.InputBackspace => {
+            s.input = ui.text_input_backspace(s.input)
+            return app.Transition.Continue(s)
+        }
+        Msg.InputDelete => {
+            s.input = ui.text_input_delete(s.input)
+            return app.Transition.Continue(s)
+        }
+        Msg.InputLeft => {
+            s.input = ui.text_input_move_left(s.input)
+            return app.Transition.Continue(s)
+        }
+        Msg.InputRight => {
+            s.input = ui.text_input_move_right(s.input)
+            return app.Transition.Continue(s)
+        }
+        Msg.AddTask => {
+            let trimmed = s.input.value.trim()
+            if not trimmed.is_empty() {
+                s.tasks.push(TaskItem { title: trimmed, done: false })
+                s.list_state = ui.ListState { selected: Some(s.tasks.len - 1), scroll_offset: s.list_state.scroll_offset }
+                s.input = ui.TextInputState { value: "", cursor: 0, placeholder: s.input.placeholder, focused: s.input.focused }
+            }
+            return app.Transition.Continue(s)
+        }
+        Msg.ToggleSelected => {
+            match s.list_state.selected {
+                Some(idx) => {
+                    if idx >= 0 and idx < s.tasks.len {
+                        let item = s.tasks[idx]
+                        s.tasks[idx] = TaskItem { title: item.title, done: not item.done }
+                    }
+                }
+                none => {}
+            }
+            return app.Transition.Continue(s)
+        }
+        Msg.ToggleShowCompleted => {
+            s.show_completed = not s.show_completed
+            return app.Transition.Continue(s)
+        }
+        Msg.ToggleModal => {
+            s.show_modal = not s.show_modal
+            return app.Transition.Continue(sync_input_focus(s))
+        }
+        Msg.Quit => return app.Transition.Exit(s)
+    }
+}
+
+fn completion_ratio(tasks: [TaskItem]) -> f64 {
+    if tasks.is_empty() {
+        return 0.0
+    }
+    let mut done_count = 0
+    for t in tasks {
+        if t.done {
+            done_count += 1
+        }
+    }
+    return f64(done_count) / f64(tasks.len)
+}
+
+fn view(state: AppState) -> ui.Node<Msg> {
+    let accent = style.bold(style.fg(style.default_style(), style.Color.Rgb(80, 220, 160)))
+    let border_st = style.fg(style.default_style(), style.Color.Rgb(90, 130, 180))
+    let hl_st = style.bold(style.bg(style.fg(style.default_style(), style.Color.Black), style.Color.Rgb(80, 220, 160)))
+    let focus_id = active_focus_id(state.focus)
+
+    let tab_bar = ui.tabs(ui.Tabs { titles: ["1: Tasks", "2: Overview Table"], selected: state.active_tab, style: style.fg(style.default_style(), style.Color.White), highlight_style: hl_st }, [Msg.SelectTab(0), Msg.SelectTab(1)])
+
+    let ratio = completion_ratio(state.tasks)
+    let progress = ui.gauge<Msg>(ui.Gauge { ratio: ratio, bar_style: style.fg(style.default_style(), style.Color.Rgb(80, 220, 160)) })
+
+    let body: ui.Node<Msg> = if state.active_tab == 0 {
+        let mut items: [ui.ListItem] = []
+        for t in state.tasks {
+            if state.show_completed or not t.done {
+                let prefix = if t.done {
+                    "[x]"
+                } else {
+                    "[ ]"
+                }
+                let st = if t.done {
+                    style.dim(style.default_style())
+                } else {
+                    style.default_style()
+                }
+                items.push(ui.ListItem { text: "{prefix} {t.title}", style: st })
+            }
+        }
+        let input_border = if focus_id == "input" {
+            accent
+        } else {
+            border_st
+        }
+        let list_border = if focus_id == "list" {
+            accent
+        } else {
+            border_st
+        }
+
+        ui.column_with(layout.Layout { constraints: [layout.Constraint.Fixed(3), layout.Constraint.Fill(1), layout.Constraint.Fixed(1)], spacing: 1 }, [ui.row_with(layout.Layout { constraints: [layout.Constraint.Fill(1), layout.Constraint.Fixed(11)], spacing: 1 }, [ui.block_with(ui.Block { title: Some("New Task (TextInput)"), border: ui.BorderStyle.Rounded, border_style: input_border }, [ui.focusable(ui.FocusId { id: "input" }, ui.text_input(state.input))]), ui.padding(geometry.Padding { top: 1, right: 0, bottom: 0, left: 0 }, ui.focusable(ui.FocusId { id: "add_btn" }, ui.button("Add", Msg.AddTask, focus_id == "add_btn", accent)))]), ui.block_with(ui.Block { title: Some("Tasks (List — Up/Down, Enter=Toggle)"), border: ui.BorderStyle.Rounded, border_style: list_border }, [ui.focusable(ui.FocusId { id: "list" }, ui.list(items, state.list_state, hl_st))]), ui.row_with(layout.Layout { constraints: [layout.Constraint.Fixed(24), layout.Constraint.Fixed(14), layout.Constraint.Fill(1)], spacing: 1 }, [ui.checkbox("Show completed", state.show_completed, Msg.ToggleShowCompleted), ui.button("Help (m)", Msg.ToggleModal, false, style.fg(style.default_style(), style.Color.Cyan)), ui.button("Quit", Msg.Quit, false, style.fg(style.default_style(), style.Color.BrightRed))])])
+    } else {
+        let cols = [ui.TableColumn { header: "#", constraint: layout.Constraint.Fixed(4), alignment: geometry.Alignment.Right }, ui.TableColumn { header: "Status", constraint: layout.Constraint.Fixed(10), alignment: geometry.Alignment.Center }, ui.TableColumn { header: "Task Title", constraint: layout.Constraint.Fill(1) }]
+        let mut rows: [ui.TableRow] = []
+        let mut i = 0
+        while i < state.tasks.len {
+            let t = state.tasks[i]
+            let status_txt = if t.done {
+                "DONE"
+            } else {
+                "TODO"
+            }
+            rows.push(ui.TableRow { cells: ["{i + 1}", status_txt, t.title] })
+            i += 1
+        }
+        ui.block_with(ui.Block { title: Some("Tasks Overview (Table)"), border: ui.BorderStyle.Rounded, border_style: border_st }, [ui.table(cols, rows, state.table_state, hl_st)])
+    }
+
+    let main_screen = ui.block_with(ui.Block { title: Some("avocet-console Phase 4 MVU Task Manager"), title_alignment: geometry.Alignment.Center, border: ui.BorderStyle.Rounded, border_style: accent, padding: geometry.padding_xy(1, 0) }, [ui.column_with(layout.Layout { constraints: [layout.Constraint.Fixed(1), layout.Constraint.Fixed(1), layout.Constraint.Fill(1), layout.Constraint.Fixed(1)], spacing: 1 }, [tab_bar, progress, body, ui.styled_text("Tab/Shift+Tab: Focus | Enter: Add/Toggle | 1-2: Tabs | m: Modal | Esc: Quit", style.dim(style.default_style()))])])
+
+    if state.show_modal {
+        let help_text = ui.paragraph<Msg>(ui.Paragraph { text: "avocet-console Phase 4 TUI 프레임워크 예제입니다.\n\n- Tab / Shift+Tab 으로 위젯 포커스를 전환합니다.\n- 마우스로 탭·버튼·체크박스를 직접 클릭할 수 있습니다.\n- 'm' 또는 닫기 버튼으로 이 모달을 닫습니다.", wrap: ui.WrapMode.Word })
+        return ui.modal(ui.Modal { title: Some("Help Modal"), width: layout.Constraint.Percentage(65), height: layout.Constraint.Fixed(10), backdrop_style: style.dim(style.default_style()) }, ui.column([help_text, ui.button("Close", Msg.ToggleModal, true, accent)]))
+    }
+    return main_screen
+}
+
+fn map_event(state: AppState, ev: event.Event) -> Msg? {
+    if event.is_ctrl_c(ev) {
+        return Some(Msg.Quit)
+    }
+    let focus_id = active_focus_id(state.focus)
+    match ev {
+        event.Event.Paste(txt) => {
+            if focus_id == "input" and not state.show_modal {
+                return Some(Msg.InputChar(txt.replace("\n", " ")))
+            }
+            return none
+        }
+        event.Event.Key(k) => {
+            let is_press = match k.kind {
+                event.KeyEventKind.Release => false
+                _ => true
+            }
+            if not is_press {
+                return none
+            }
+            match k.code {
+                event.KeyCode.Esc => {
+                    if state.show_modal {
+                        return Some(Msg.ToggleModal)
+                    }
+                    return Some(Msg.Quit)
+                }
+                event.KeyCode.Tab => return Some(Msg.FocusNext)
+                event.KeyCode.BackTab => return Some(Msg.FocusPrev)
+                event.KeyCode.Up => return Some(Msg.MoveUp)
+                event.KeyCode.Down => return Some(Msg.MoveDown)
+                event.KeyCode.Enter => {
+                    if state.show_modal {
+                        return Some(Msg.ToggleModal)
+                    }
+                    if focus_id == "input" or focus_id == "add_btn" {
+                        return Some(Msg.AddTask)
+                    }
+                    return Some(Msg.ToggleSelected)
+                }
+                event.KeyCode.Backspace => {
+                    if focus_id == "input" {
+                        return Some(Msg.InputBackspace)
+                    }
+                    return none
+                }
+                event.KeyCode.Delete => {
+                    if focus_id == "input" {
+                        return Some(Msg.InputDelete)
+                    }
+                    return none
+                }
+                event.KeyCode.Left => {
+                    if focus_id == "input" {
+                        return Some(Msg.InputLeft)
+                    }
+                    return none
+                }
+                event.KeyCode.Right => {
+                    if focus_id == "input" {
+                        return Some(Msg.InputRight)
+                    }
+                    return none
+                }
+                event.KeyCode.Char(ch) => {
+                    if focus_id == "input" and not state.show_modal {
+                        return Some(Msg.InputChar(ch))
+                    }
+                    if ch == "q" {
+                        return Some(Msg.Quit)
+                    }
+                    if ch == "1" {
+                        return Some(Msg.SelectTab(0))
+                    }
+                    if ch == "2" {
+                        return Some(Msg.SelectTab(1))
+                    }
+                    if ch == "m" {
+                        return Some(Msg.ToggleModal)
+                    }
+                    return none
+                }
+                _ => return none
+            }
+        }
+        _ => return none
+    }
+}
+
+fn run_tui() -> Result<(), error.ConsoleError> {
+    let mut sess = app.begin(app.AppConfig { tick_rate_ms: 33 })?
+    defer app.end(sess)
+
+    let mut state = sync_input_focus(initial_state())
+    let mut running = true
+
+    while running {
+        let tree = view(state)
+        let _ = app.render_tree(sess, tree)?
+
+        match app.next_event(sess)? {
+            Some(ev) => {
+                let msg = match map_event(state, ev) {
+                    Some(m) => Some(m)
+                    none => app.dispatch_click(sess, tree, ev)
+                }
+                match msg {
+                    Some(m) => match update(state, m) {
+                        app.Transition.Continue(next) => {
+                            state = next
+                        }
+                        app.Transition.Exit(final_state) => {
+                            state = final_state
+                            running = false
+                        }
+                    }
+                    none => {}
+                }
+            }
+            none => {}
+        }
+    }
+
+    return Ok(())
+}
+
+pub fn main() -> i32 {
+    match run_tui() {
+        Ok(_) => return 0
+        Err(err) => {
+            std.io.eprintln("tui_app error: {err}")
+            return 1
+        }
+    }
+}
+
+test "MVU TUI example renders all widgets and handles state transitions" {
+    let mut s = sync_input_focus(initial_state())
+    assert completion_ratio(s.tasks) == 0.75
+    // Focus input, type Korean task, add it -> 5 tasks
+    s = match update(s, Msg.FocusNext) {
+        app.Transition.Continue(n) => n
+        app.Transition.Exit(n) => n
+    }
+    s = match update(s, Msg.FocusNext) {
+        app.Transition.Continue(n) => n
+        app.Transition.Exit(n) => n
+    }
+    assert active_focus_id(s.focus) == "input"
+    assert s.input.focused
+
+    s = match update(s, Msg.InputChar("문서 정리")) {
+        app.Transition.Continue(n) => n
+        app.Transition.Exit(n) => n
+    }
+    s = match update(s, Msg.AddTask) {
+        app.Transition.Continue(n) => n
+        app.Transition.Exit(n) => n
+    }
+    assert s.tasks.len == 5
+    assert s.tasks[4].title == "문서 정리"
+    // Render Tasks tab (with focused TextInput hardware cursor)
+    let area = geometry.rect(0, 0, 80, 24)
+    let mut buf = buffer.new_buffer(area)
+    let tree0 = view(s)
+    let rr0 = ui.render_node(buf, area, tree0)
+    assert rr0.hits.len == 3
+    assert match rr0.cursor {
+        Some(_) => true
+        none => false
+    }
+    // Switch to Overview Table tab and render
+    s = match update(s, Msg.SelectTab(1)) {
+        app.Transition.Continue(n) => n
+        app.Transition.Exit(n) => n
+    }
+    buffer.clear(buf)
+    let _ = ui.render_node(buf, area, view(s))
+    // Open Modal and render
+    s = match update(s, Msg.ToggleModal) {
+        app.Transition.Continue(n) => n
+        app.Transition.Exit(n) => n
+    }
+    let rr_modal = ui.render_node(buf, area, view(s))
+    assert match rr_modal.cursor {
+        none => true
+        Some(_) => false
+    }
+}

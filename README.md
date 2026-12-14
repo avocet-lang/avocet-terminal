@@ -4,7 +4,8 @@ Avocet 언어 환경에서 Windows와 Linux를 모두 지원하는 크로스 플
 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0)
 
-> 본 프로젝트는 [Avocet 언어 명세](docs/avocet-spec.md)를 기반으로 설계·개발됩니다.
+> 본 프로젝트는 [Avocet 언어 명세](docs/avocet-spec.md)를 기반으로 설계·개발됩니다.  
+> 전체 API 사용법과 레퍼런스는 [API 사용자 설명서](docs/api-guide.md)를 참고하세요.
 
 ---
 
@@ -331,3 +332,29 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 ```
+
+---
+
+## 11. 현재 제약 사항 및 미구현·미검증 항목 (Known Limitations & Unverified Scope)
+
+### 11.1. Avocet 컴파일러 제약으로 미구현(`extern` 유지)된 항목
+
+임시 플레이스홀더 구현을 도입하지 않고, 현재 Avocet 네이티브 컴파일러(`E4017`) 제약에 걸리는 API는 `pub extern` 선언으로 유지했습니다.
+
+- **비동기 이벤트 및 비동기 앱 러너** (`event.poll_async`, `event.read_async`, `tui.app.run_async`, `tui.app.run_immediate_async`)
+  - **원인**: 현재 Avocet 네이티브 async poll frame 로워링이 `mut` 파라미터, `Result<Option<T>, E>` 반환형, 패키지 모듈 내 FFI/헬퍼 함수 호출을 지원하지 않습니다(`E4017`).
+  - **현재 사용 방식**: `task.scope` 내에서는 논블로킹 `event.try_read` 또는 짧은 타임아웃 `event.poll`을 `task.sleep_ms`, `task.is_cancelled`와 조합하여 사용합니다.
+- **고차 함수 기반 동기 앱 러너** (`tui.app.run`, `tui.app.run_immediate`)
+  - **원인**: 현재 Avocet 네이티브 백엔드가 복합 힙 타입(`Buffer`, `Frame`, `Node<Msg>`)을 인자·반환값으로 갖는 함수값(`fn(...) -> ...`) 전달을 지원하지 않습니다(`E4017`).
+  - **현재 사용 방식**: 네이티브 컴파일에서 완전히 동작하는 세션 기반 MVU·즉시 모드 API(`tui.app.begin`, `defer tui.app.end`, `render_tree`, `render_frame`, `next_event`, `dispatch_click`)를 사용합니다([examples/tui_app](examples/tui_app/src/main.avo) 참고).
+- **내부 플랫폼별 백엔드 파일** (`src/backend/linux.avo`, `src/backend/windows.avo`)
+  - **원인**: Avocet C FFI 제약(가변 인자, 값 전달 C 구조체, `[u8]` 직접 전달 미지원)으로 인해 실제 OS 바인딩은 [native/avocet_console_native.c](native/avocet_console_native.c)와 [src/backend/native.avo](src/backend/native.avo)로 단일 통합 구현되었으며, `linux.avo`·`windows.avo`는 내부 골격(`extern`)으로 유지됩니다.
+
+### 11.2. 환경 제약으로 미검증된 항목
+
+- **Windows 네이티브 빌드 및 런타임 실행**: Linux 호스트 환경 제약으로 `native\build.bat` 빌드 및 `#ifdef _WIN32` 경로(Win32 Console API, `ReadConsoleInputW` 좌/우 수식 키·마우스·리사이즈, Win32 `CF_UNICODETEXT` 클립보드)는 실제 Windows 환경에서 컴파일·실행 검증되지 않았습니다.
+- **Linux Wayland/X11 데스크톱 클립보드 세션**: 헤드리스 테스트 환경 제약으로 `wl-copy`/`wl-paste`, `xclip`/`xsel`의 실제 디스플레이 서버 연동은 미검증 상태입니다(Base64 및 OSC 52 읽기/쓰기는 단위 테스트와 Linux PTY에서 검증 완료).
+
+### 11.3. 기능 범위 참고
+
+- **유니코드 표시 폭 (`tui.buffer.display_width`)**: ASCII, 한글 음절·자모, CJK 통합/호환/전각, 주요 이모지 블록, 결합·제어 문자를 지원하며, 복합 ZWJ(Zero-Width Joiner) 이모지 시퀀스 클러스터링은 현재 지원하지 않습니다.
