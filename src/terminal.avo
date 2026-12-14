@@ -1,4 +1,5 @@
 // Core cross-platform terminal session, screen control, and text I/O.
+use backend.native as native
 use error
 use geometry
 use style
@@ -73,95 +74,414 @@ pub struct Terminal {
 }
 
 // Session lifecycle & capabilities
-pub extern fn platform() -> Platform
+pub fn platform() -> Platform {
+    match native.platform_code() {
+        1 => return Platform.Linux
+        2 => return Platform.Windows
+        _ => return Platform.Unknown
+    }
+}
 
-pub extern fn is_tty() -> bool
+pub fn is_stdin_tty() -> bool {
+    return native.is_stdin_tty()
+}
 
-pub extern fn is_stdin_tty() -> bool
+pub fn is_stdout_tty() -> bool {
+    return native.is_stdout_tty()
+}
 
-pub extern fn is_stdout_tty() -> bool
+pub fn is_stderr_tty() -> bool {
+    return native.is_stderr_tty()
+}
 
-pub extern fn is_stderr_tty() -> bool
+pub fn is_tty() -> bool {
+    return is_stdin_tty() and is_stdout_tty()
+}
 
-pub extern fn capabilities() -> Capabilities
+pub fn capabilities() -> Capabilities {
+    let tty = is_tty()
+    let color = match native.detect_color_support() {
+        1 => ColorSupport.Ansi16
+        2 => ColorSupport.Ansi256
+        3 => ColorSupport.TrueColor
+        _ => ColorSupport.Unsupported
+    }
+    return Capabilities { platform: platform(), is_tty: tty, color_support: color, supports_mouse: tty, supports_bracketed_paste: tty, supports_focus_events: tty, supports_enhanced_keyboard: native.detect_enhanced_keyboard(), supports_synchronized_output: native.detect_sync_output(), supports_osc52: native.detect_osc52() }
+}
 
-pub extern fn open() -> Result<Terminal, error.ConsoleError>
+pub fn handle_id(term: Terminal) -> i64 {
+    return term.handle
+}
 
-pub extern fn open_with_config(config: TerminalConfig) -> Result<Terminal, error.ConsoleError>
+pub fn open() -> Result<Terminal, error.ConsoleError> {
+    let handle = native.open(false)?
+    return Ok(Terminal { handle: handle, mode: TerminalMode.Cooked, alternate_screen: false, cursor_hidden: false, mouse_enabled: false, bracketed_paste: false, focus_events: false, enhanced_keyboard: false })
+}
 
-pub extern fn enter_raw() -> Result<Terminal, error.ConsoleError>
+pub fn enter_raw() -> Result<Terminal, error.ConsoleError> {
+    let handle = native.open(true)?
+    return Ok(Terminal { handle: handle, mode: TerminalMode.Raw, alternate_screen: false, cursor_hidden: false, mouse_enabled: false, bracketed_paste: false, focus_events: false, enhanced_keyboard: false })
+}
 
-pub extern fn set_mode(term: mut Terminal, mode: TerminalMode) -> Result<(), error.ConsoleError>
+pub fn open_with_config(config: TerminalConfig) -> Result<Terminal, error.ConsoleError> {
+    let mut term = if config.raw_mode {
+        enter_raw()?
+    } else {
+        open()?
+    }
+    if config.alternate_screen {
+        enter_alternate_screen(term)?
+    }
+    if config.hide_cursor {
+        native.write_str(term.handle, "\u{1B}[?25l")?
+        native.mark_cursor_hidden(term.handle, true)
+        term.cursor_hidden = true
+    }
+    if config.mouse_capture {
+        enable_mouse(term)?
+    }
+    if config.bracketed_paste {
+        enable_bracketed_paste(term)?
+    }
+    if config.focus_events {
+        enable_focus_events(term)?
+    }
+    if config.enhanced_keyboard {
+        enable_enhanced_keyboard(term)?
+    }
+    flush(term)?
+    return Ok(term)
+}
 
-pub extern fn restore(term: mut Terminal)
+pub fn set_mode(term: mut Terminal, mode: TerminalMode) -> Result<(), error.ConsoleError> {
+    let raw = match mode {
+        TerminalMode.Raw => true
+        TerminalMode.Cooked => false
+    }
+    native.set_mode(term.handle, raw)?
+    term.mode = mode
+    return Ok(())
+}
+
+pub fn restore(term: mut Terminal) {
+    native.restore(term.handle)
+    term.mode = TerminalMode.Cooked
+    term.alternate_screen = false
+    term.cursor_hidden = false
+    term.mouse_enabled = false
+    term.bracketed_paste = false
+    term.focus_events = false
+    term.enhanced_keyboard = false
+}
 
 // Screen size & modes
-pub extern fn size(term: Terminal) -> Result<geometry.Size, error.ConsoleError>
+pub fn size(term: Terminal) -> Result<geometry.Size, error.ConsoleError> {
+    return native.query_size(term.handle)
+}
 
-pub extern fn enter_alternate_screen(term: mut Terminal) -> Result<(), error.ConsoleError>
+pub fn enter_alternate_screen(term: mut Terminal) -> Result<(), error.ConsoleError> {
+    native.write_str(term.handle, "\u{1B}[?1049h")?
+    native.mark_alternate_screen(term.handle, true)
+    term.alternate_screen = true
+    return Ok(())
+}
 
-pub extern fn leave_alternate_screen(term: mut Terminal) -> Result<(), error.ConsoleError>
+pub fn leave_alternate_screen(term: mut Terminal) -> Result<(), error.ConsoleError> {
+    native.write_str(term.handle, "\u{1B}[?1049l")?
+    native.mark_alternate_screen(term.handle, false)
+    term.alternate_screen = false
+    return Ok(())
+}
 
-pub extern fn enable_mouse(term: mut Terminal) -> Result<(), error.ConsoleError>
+pub fn enable_mouse(term: mut Terminal) -> Result<(), error.ConsoleError> {
+    native.write_str(term.handle, "\u{1B}[?1000h\u{1B}[?1002h\u{1B}[?1003h\u{1B}[?1006h")?
+    native.mark_mouse_enabled(term.handle, true)
+    term.mouse_enabled = true
+    return Ok(())
+}
 
-pub extern fn disable_mouse(term: mut Terminal) -> Result<(), error.ConsoleError>
+pub fn disable_mouse(term: mut Terminal) -> Result<(), error.ConsoleError> {
+    native.write_str(term.handle, "\u{1B}[?1006l\u{1B}[?1003l\u{1B}[?1002l\u{1B}[?1000l")?
+    native.mark_mouse_enabled(term.handle, false)
+    term.mouse_enabled = false
+    return Ok(())
+}
 
-pub extern fn enable_bracketed_paste(term: mut Terminal) -> Result<(), error.ConsoleError>
+pub fn enable_bracketed_paste(term: mut Terminal) -> Result<(), error.ConsoleError> {
+    native.write_str(term.handle, "\u{1B}[?2004h")?
+    native.mark_bracketed_paste(term.handle, true)
+    term.bracketed_paste = true
+    return Ok(())
+}
 
-pub extern fn disable_bracketed_paste(term: mut Terminal) -> Result<(), error.ConsoleError>
+pub fn disable_bracketed_paste(term: mut Terminal) -> Result<(), error.ConsoleError> {
+    native.write_str(term.handle, "\u{1B}[?2004l")?
+    native.mark_bracketed_paste(term.handle, false)
+    term.bracketed_paste = false
+    return Ok(())
+}
 
-pub extern fn enable_focus_events(term: mut Terminal) -> Result<(), error.ConsoleError>
+pub fn enable_focus_events(term: mut Terminal) -> Result<(), error.ConsoleError> {
+    native.write_str(term.handle, "\u{1B}[?1004h")?
+    native.mark_focus_events(term.handle, true)
+    term.focus_events = true
+    return Ok(())
+}
 
-pub extern fn disable_focus_events(term: mut Terminal) -> Result<(), error.ConsoleError>
+pub fn disable_focus_events(term: mut Terminal) -> Result<(), error.ConsoleError> {
+    native.write_str(term.handle, "\u{1B}[?1004l")?
+    native.mark_focus_events(term.handle, false)
+    term.focus_events = false
+    return Ok(())
+}
 
-pub extern fn enable_enhanced_keyboard(term: mut Terminal) -> Result<(), error.ConsoleError>
+pub fn enable_enhanced_keyboard(term: mut Terminal) -> Result<(), error.ConsoleError> {
+    // Push Kitty keyboard protocol flags (1=disambiguate, 2=event types, 8=all keys as escape codes => 11)
+    // on non-Windows terminals. Windows receives native KEY_EVENT_RECORD via ReadConsoleInputW.
+    let is_windows = match platform() {
+        Platform.Windows => true
+        _ => false
+    }
+    if not is_windows {
+        native.write_str(term.handle, "\u{1B}[>11u")?
+    }
+    native.mark_enhanced_keyboard(term.handle, not is_windows)
+    term.enhanced_keyboard = true
+    return Ok(())
+}
 
-pub extern fn disable_enhanced_keyboard(term: mut Terminal) -> Result<(), error.ConsoleError>
+pub fn disable_enhanced_keyboard(term: mut Terminal) -> Result<(), error.ConsoleError> {
+    let is_windows = match platform() {
+        Platform.Windows => true
+        _ => false
+    }
+    if not is_windows and term.enhanced_keyboard {
+        native.write_str(term.handle, "\u{1B}[<u")?
+    }
+    native.mark_enhanced_keyboard(term.handle, false)
+    term.enhanced_keyboard = false
+    return Ok(())
+}
 
-pub extern fn begin_sync_update(term: mut Terminal) -> Result<(), error.ConsoleError>
+pub fn begin_sync_update(term: mut Terminal) -> Result<(), error.ConsoleError> {
+    return native.write_str(term.handle, "\u{1B}[?2026h")
+}
 
-pub extern fn end_sync_update(term: mut Terminal) -> Result<(), error.ConsoleError>
+pub fn end_sync_update(term: mut Terminal) -> Result<(), error.ConsoleError> {
+    return native.write_str(term.handle, "\u{1B}[?2026l")
+}
 
 // Text I/O & active style control
-pub extern fn set_style(term: mut Terminal, s: style.Style) -> Result<(), error.ConsoleError>
+pub fn set_style(term: mut Terminal, s: style.Style) -> Result<(), error.ConsoleError> {
+    let seq = style.to_ansi(s)
+    return native.write_str(term.handle, "{style.reset_ansi()}{seq}")
+}
 
-pub extern fn reset_style(term: mut Terminal) -> Result<(), error.ConsoleError>
+pub fn reset_style(term: mut Terminal) -> Result<(), error.ConsoleError> {
+    return native.write_str(term.handle, style.reset_ansi())
+}
 
-pub extern fn set_fg(term: mut Terminal, color: style.Color) -> Result<(), error.ConsoleError>
+pub fn set_fg(term: mut Terminal, color: style.Color) -> Result<(), error.ConsoleError> {
+    let seq = match color {
+        style.Color.Reset => "\u{1B}[39m"
+        _ => style.to_ansi(style.fg(style.default_style(), color))
+    }
+    return native.write_str(term.handle, seq)
+}
 
-pub extern fn set_bg(term: mut Terminal, color: style.Color) -> Result<(), error.ConsoleError>
+pub fn set_bg(term: mut Terminal, color: style.Color) -> Result<(), error.ConsoleError> {
+    let seq = match color {
+        style.Color.Reset => "\u{1B}[49m"
+        _ => style.to_ansi(style.bg(style.default_style(), color))
+    }
+    return native.write_str(term.handle, seq)
+}
 
-pub extern fn write_text(term: mut Terminal, text: str) -> Result<(), error.ConsoleError>
+pub fn write_text(term: mut Terminal, text: str) -> Result<(), error.ConsoleError> {
+    return native.write_str(term.handle, text)
+}
 
-pub extern fn write_line(term: mut Terminal, text: str) -> Result<(), error.ConsoleError>
+pub fn write_line(term: mut Terminal, text: str) -> Result<(), error.ConsoleError> {
+    let newline = match term.mode {
+        TerminalMode.Raw => "\r\n"
+        TerminalMode.Cooked => "\n"
+    }
+    return native.write_str(term.handle, "{text}{newline}")
+}
 
-pub extern fn write_styled(term: mut Terminal, text: str, s: style.Style) -> Result<(), error.ConsoleError>
+pub fn write_styled(term: mut Terminal, text: str, s: style.Style) -> Result<(), error.ConsoleError> {
+    let prefix = style.to_ansi(s)
+    if prefix.is_empty() {
+        return native.write_str(term.handle, text)
+    }
+    return native.write_str(term.handle, "{prefix}{text}{style.reset_ansi()}")
+}
 
-pub extern fn write_styled_text(term: mut Terminal, item: style.StyledText) -> Result<(), error.ConsoleError>
+pub fn write_styled_text(term: mut Terminal, item: style.StyledText) -> Result<(), error.ConsoleError> {
+    return write_styled(term, item.text, item.style)
+}
 
-pub extern fn write_bytes(term: mut Terminal, bytes: [u8]) -> Result<(), error.ConsoleError>
+pub fn write_bytes(term: mut Terminal, bytes: [u8]) -> Result<(), error.ConsoleError> {
+    return native.write_bytes(term.handle, bytes)
+}
 
-pub extern fn flush(term: mut Terminal) -> Result<(), error.ConsoleError>
+pub fn flush(term: mut Terminal) -> Result<(), error.ConsoleError> {
+    return native.flush(term.handle)
+}
 
-pub extern fn read_char(term: mut Terminal) -> Result<str?, error.ConsoleError>
+pub fn read_char(term: mut Terminal) -> Result<str?, error.ConsoleError> {
+    flush(term)?
+    return native.read_char(term.handle)
+}
 
-pub extern fn read_line(term: mut Terminal) -> Result<str?, error.ConsoleError>
+pub fn read_line(term: mut Terminal) -> Result<str?, error.ConsoleError> {
+    flush(term)?
+    return native.read_line(term.handle, true)
+}
 
-pub extern fn read_password(term: mut Terminal, prompt: str = "") -> Result<str?, error.ConsoleError>
+pub fn read_password(term: mut Terminal, prompt: str = "") -> Result<str?, error.ConsoleError> {
+    if not prompt.is_empty() {
+        write_text(term, prompt)?
+    }
+    flush(term)?
+    return native.read_line(term.handle, false)
+}
 
 // Screen clearing, scrolling & window controls
-pub extern fn clear(term: mut Terminal, mode: ClearMode) -> Result<(), error.ConsoleError>
+fn clear_seq(mode: ClearMode) -> str {
+    match mode {
+        ClearMode.All => return "\u{1B}[2J"
+        ClearMode.FromCursorDown => return "\u{1B}[0J"
+        ClearMode.FromCursorUp => return "\u{1B}[1J"
+        ClearMode.PurgeHistory => return "\u{1B}[3J"
+    }
+}
 
-pub extern fn clear_line(term: mut Terminal, mode: LineClearMode) -> Result<(), error.ConsoleError>
+fn line_clear_seq(mode: LineClearMode) -> str {
+    match mode {
+        LineClearMode.All => return "\u{1B}[2K"
+        LineClearMode.FromCursorRight => return "\u{1B}[0K"
+        LineClearMode.FromCursorLeft => return "\u{1B}[1K"
+    }
+}
 
-pub extern fn set_scroll_region(term: mut Terminal, top: i64, bottom: i64) -> Result<(), error.ConsoleError>
+fn scroll_seq(direction: ScrollDirection, lines: i64) -> str {
+    if lines <= 0 {
+        return ""
+    }
+    match direction {
+        ScrollDirection.Up => return "\u{1B}[{lines}S"
+        ScrollDirection.Down => return "\u{1B}[{lines}T"
+    }
+}
+
+pub fn clear(term: mut Terminal, mode: ClearMode) -> Result<(), error.ConsoleError> {
+    return native.write_str(term.handle, clear_seq(mode))
+}
+
+pub fn clear_line(term: mut Terminal, mode: LineClearMode) -> Result<(), error.ConsoleError> {
+    return native.write_str(term.handle, line_clear_seq(mode))
+}
+
+pub fn set_scroll_region(term: mut Terminal, top: i64, bottom: i64) -> Result<(), error.ConsoleError>
     requires top >= 0 and bottom >= top
+{
+    return native.write_str(term.handle, "\u{1B}[{top + 1};{bottom + 1}r")
+}
 
-pub extern fn reset_scroll_region(term: mut Terminal) -> Result<(), error.ConsoleError>
+pub fn reset_scroll_region(term: mut Terminal) -> Result<(), error.ConsoleError> {
+    return native.write_str(term.handle, "\u{1B}[r")
+}
 
-pub extern fn scroll(term: mut Terminal, direction: ScrollDirection, lines: i64) -> Result<(), error.ConsoleError>
+pub fn scroll(term: mut Terminal, direction: ScrollDirection, lines: i64) -> Result<(), error.ConsoleError>
     requires lines >= 0
+{
+    return native.write_str(term.handle, scroll_seq(direction, lines))
+}
 
-pub extern fn set_title(term: mut Terminal, title: str) -> Result<(), error.ConsoleError>
+pub fn set_title(term: mut Terminal, title: str) -> Result<(), error.ConsoleError> {
+    return native.write_str(term.handle, "\u{1B}]0;{title}\u{7}")
+}
 
-pub extern fn bell(term: mut Terminal) -> Result<(), error.ConsoleError>
+pub fn bell(term: mut Terminal) -> Result<(), error.ConsoleError> {
+    return native.write_str(term.handle, "\u{7}")
+}
+
+test "terminal platform, capabilities, and escape sequences" {
+    assert match platform() {
+        Platform.Linux => true
+        Platform.Windows => true
+        Platform.Unknown => false
+    }
+
+    let caps = capabilities()
+    assert match caps.platform {
+        Platform.Unknown => false
+        _ => true
+    }
+
+    assert clear_seq(ClearMode.All) == "\u{1B}[2J"
+    assert clear_seq(ClearMode.FromCursorDown) == "\u{1B}[0J"
+    assert clear_seq(ClearMode.FromCursorUp) == "\u{1B}[1J"
+    assert clear_seq(ClearMode.PurgeHistory) == "\u{1B}[3J"
+
+    assert line_clear_seq(LineClearMode.All) == "\u{1B}[2K"
+    assert line_clear_seq(LineClearMode.FromCursorRight) == "\u{1B}[0K"
+    assert line_clear_seq(LineClearMode.FromCursorLeft) == "\u{1B}[1K"
+
+    assert scroll_seq(ScrollDirection.Up, 3) == "\u{1B}[3S"
+    assert scroll_seq(ScrollDirection.Down, 2) == "\u{1B}[2T"
+    assert scroll_seq(ScrollDirection.Up, 0) == ""
+    // Opening in cooked mode succeeds even without a TTY, and defer restore is idempotent.
+    let mut term = match open() {
+        Ok(t) => t
+        Err(_) => {
+            assert false
+            return
+        }
+    }
+    defer restore(term)
+    assert handle_id(term) > 0
+    assert match write_text(term, "") {
+        Ok(_) => true
+        Err(_) => false
+    }
+    assert match write_bytes(term, []) {
+        Ok(_) => true
+        Err(_) => false
+    }
+    assert match flush(term) {
+        Ok(_) => true
+        Err(_) => false
+    }
+
+    if is_tty() {
+        let sz = match size(term) {
+            Ok(s) => s
+            Err(_) => {
+                assert false
+                return
+            }
+        }
+        assert sz.cols > 0 and sz.rows > 0
+    } else {
+        assert match enter_raw() {
+            Err(err) => match err.kind {
+                error.ConsoleErrorKind.NotATty => true
+                _ => false
+            }
+            Ok(raw_t) => {
+                let mut t = raw_t
+                restore(t)
+                false
+            }
+        }
+        assert match size(term) {
+            Err(err) => match err.kind {
+                error.ConsoleErrorKind.NotATty => true
+                _ => false
+            }
+            Ok(_) => false
+        }
+    }
+}

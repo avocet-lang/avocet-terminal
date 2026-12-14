@@ -43,42 +43,362 @@ pub struct StyledText {
     pub style: Style = Style {}
 }
 
-pub extern fn default_style() -> Style
+pub fn default_style() -> Style {
+    return Style {}
+}
 
-pub extern fn fg(s: Style, color: Color) -> Style
+pub fn fg(s: Style, color: Color) -> Style {
+    let mut out = s
+    out.fg = color
+    return out
+}
 
-pub extern fn bg(s: Style, color: Color) -> Style
+pub fn bg(s: Style, color: Color) -> Style {
+    let mut out = s
+    out.bg = color
+    return out
+}
 
-pub extern fn with_modifiers(s: Style, modifiers: Modifiers) -> Style
+pub fn with_modifiers(s: Style, modifiers: Modifiers) -> Style {
+    let mut out = s
+    out.modifiers = modifiers
+    return out
+}
 
-pub extern fn bold(s: Style) -> Style
+pub fn bold(s: Style) -> Style {
+    let mut out = s
+    out.modifiers.bold = true
+    return out
+}
 
-pub extern fn dim(s: Style) -> Style
+pub fn dim(s: Style) -> Style {
+    let mut out = s
+    out.modifiers.dim = true
+    return out
+}
 
-pub extern fn italic(s: Style) -> Style
+pub fn italic(s: Style) -> Style {
+    let mut out = s
+    out.modifiers.italic = true
+    return out
+}
 
-pub extern fn underline(s: Style) -> Style
+pub fn underline(s: Style) -> Style {
+    let mut out = s
+    out.modifiers.underline = true
+    return out
+}
 
-pub extern fn blink(s: Style) -> Style
+pub fn blink(s: Style) -> Style {
+    let mut out = s
+    out.modifiers.blink = true
+    return out
+}
 
-pub extern fn reverse(s: Style) -> Style
+pub fn reverse(s: Style) -> Style {
+    let mut out = s
+    out.modifiers.reverse = true
+    return out
+}
 
-pub extern fn hidden(s: Style) -> Style
+pub fn hidden(s: Style) -> Style {
+    let mut out = s
+    out.modifiers.hidden = true
+    return out
+}
 
-pub extern fn strikethrough(s: Style) -> Style
+pub fn strikethrough(s: Style) -> Style {
+    let mut out = s
+    out.modifiers.strikethrough = true
+    return out
+}
 
-pub extern fn merge(base: Style, overlay: Style) -> Style
+pub fn merge(base: Style, overlay: Style) -> Style {
+    let merged_fg = match overlay.fg {
+        Color.Reset => base.fg
+        _ => overlay.fg
+    }
+    let merged_bg = match overlay.bg {
+        Color.Reset => base.bg
+        _ => overlay.bg
+    }
+    let mods = Modifiers { bold: base.modifiers.bold or overlay.modifiers.bold, dim: base.modifiers.dim or overlay.modifiers.dim, italic: base.modifiers.italic or overlay.modifiers.italic, underline: base.modifiers.underline or overlay.modifiers.underline, blink: base.modifiers.blink or overlay.modifiers.blink, reverse: base.modifiers.reverse or overlay.modifiers.reverse, hidden: base.modifiers.hidden or overlay.modifiers.hidden, strikethrough: base.modifiers.strikethrough or overlay.modifiers.strikethrough }
+    return Style { fg: merged_fg, bg: merged_bg, modifiers: mods }
+}
 
-pub extern fn styled(text: str, s: Style) -> StyledText
+pub fn styled(text: str, s: Style) -> StyledText {
+    return StyledText { text: text, style: s }
+}
 
-pub extern fn color_from_hex(hex: str) -> Color?
+fn hex_nibble(ch: str) -> i64? {
+    let lower = ch.to_lower()
+    match lower {
+        "0" => return Some(0)
+        "1" => return Some(1)
+        "2" => return Some(2)
+        "3" => return Some(3)
+        "4" => return Some(4)
+        "5" => return Some(5)
+        "6" => return Some(6)
+        "7" => return Some(7)
+        "8" => return Some(8)
+        "9" => return Some(9)
+        "a" => return Some(10)
+        "b" => return Some(11)
+        "c" => return Some(12)
+        "d" => return Some(13)
+        "e" => return Some(14)
+        "f" => return Some(15)
+        _ => return none
+    }
+}
 
-pub extern fn rgb_to_ansi256(r: u8, g: u8, b: u8) -> u8
+pub fn color_from_hex(hex: str) -> Color? {
+    let trimmed = hex.trim()
+    let raw = if trimmed.starts_with("#") {
+        trimmed.slice(1, trimmed.len)
+    } else {
+        trimmed
+    }
+    let chars = raw.chars()
+    if chars.len == 3 {
+        let r = hex_nibble(chars[0])?
+        let g = hex_nibble(chars[1])?
+        let b = hex_nibble(chars[2])?
+        return Some(Color.Rgb(u8(r * 17), u8(g * 17), u8(b * 17)))
+    }
+    if chars.len == 6 {
+        let r1 = hex_nibble(chars[0])?
+        let r2 = hex_nibble(chars[1])?
+        let g1 = hex_nibble(chars[2])?
+        let g2 = hex_nibble(chars[3])?
+        let b1 = hex_nibble(chars[4])?
+        let b2 = hex_nibble(chars[5])?
+        return Some(Color.Rgb(u8(r1 * 16 + r2), u8(g1 * 16 + g2), u8(b1 * 16 + b2)))
+    }
+    return none
+}
 
-pub extern fn rgb_to_ansi16(r: u8, g: u8, b: u8) -> Color
+pub fn rgb_to_ansi256(r: u8, g: u8, b: u8) -> u8 {
+    let ri = i64(r)
+    let gi = i64(g)
+    let bi = i64(b)
+    if ri == gi and gi == bi {
+        if ri < 8 {
+            return 16
+        }
+        if ri > 248 {
+            return 231
+        }
+        return u8(232 + (ri - 8) * 24 / 247)
+    }
+    let cr = (ri * 5 + 127) / 255
+    let cg = (gi * 5 + 127) / 255
+    let cb = (bi * 5 + 127) / 255
+    return u8(16 + 36 * cr + 6 * cg + cb)
+}
 
-pub extern fn to_ansi(s: Style) -> str
+fn sq_dist(r1: i64, g1: i64, b1: i64, r2: i64, g2: i64, b2: i64) -> i64 {
+    let dr = r1 - r2
+    let dg = g1 - g2
+    let db = b1 - b2
+    return dr * dr + dg * dg + db * db
+}
 
-pub extern fn reset_ansi() -> str
+pub fn rgb_to_ansi16(r: u8, g: u8, b: u8) -> Color {
+    let ri = i64(r)
+    let gi = i64(g)
+    let bi = i64(b)
+    let palette = [(0, 0, 0, Color.Black), (128, 0, 0, Color.Red), (0, 128, 0, Color.Green), (128, 128, 0, Color.Yellow), (0, 0, 128, Color.Blue), (128, 0, 128, Color.Magenta), (0, 128, 128, Color.Cyan), (192, 192, 192, Color.White), (128, 128, 128, Color.BrightBlack), (255, 0, 0, Color.BrightRed), (0, 255, 0, Color.BrightGreen), (255, 255, 0, Color.BrightYellow), (0, 0, 255, Color.BrightBlue), (255, 0, 255, Color.BrightMagenta), (0, 255, 255, Color.BrightCyan), (255, 255, 255, Color.BrightWhite)]
+    let mut best_color = Color.Black
+    let mut best_dist = sq_dist(ri, gi, bi, 0, 0, 0)
+    for entry in palette {
+        let (pr, pg, pb, col) = entry
+        let d = sq_dist(ri, gi, bi, pr, pg, pb)
+        if d < best_dist {
+            best_dist = d
+            best_color = col
+        }
+    }
+    return best_color
+}
 
-pub extern fn strip_ansi(text: str) -> str
+fn fg_code(color: Color) -> str? {
+    match color {
+        Color.Reset => return none
+        Color.Black => return Some("30")
+        Color.Red => return Some("31")
+        Color.Green => return Some("32")
+        Color.Yellow => return Some("33")
+        Color.Blue => return Some("34")
+        Color.Magenta => return Some("35")
+        Color.Cyan => return Some("36")
+        Color.White => return Some("37")
+        Color.BrightBlack => return Some("90")
+        Color.BrightRed => return Some("91")
+        Color.BrightGreen => return Some("92")
+        Color.BrightYellow => return Some("93")
+        Color.BrightBlue => return Some("94")
+        Color.BrightMagenta => return Some("95")
+        Color.BrightCyan => return Some("96")
+        Color.BrightWhite => return Some("97")
+        Color.Ansi256(idx) => return Some("38;5;{idx}")
+        Color.Rgb(r, g, b) => return Some("38;2;{r};{g};{b}")
+    }
+}
+
+fn bg_code(color: Color) -> str? {
+    match color {
+        Color.Reset => return none
+        Color.Black => return Some("40")
+        Color.Red => return Some("41")
+        Color.Green => return Some("42")
+        Color.Yellow => return Some("43")
+        Color.Blue => return Some("44")
+        Color.Magenta => return Some("45")
+        Color.Cyan => return Some("46")
+        Color.White => return Some("47")
+        Color.BrightBlack => return Some("100")
+        Color.BrightRed => return Some("101")
+        Color.BrightGreen => return Some("102")
+        Color.BrightYellow => return Some("103")
+        Color.BrightBlue => return Some("104")
+        Color.BrightMagenta => return Some("105")
+        Color.BrightCyan => return Some("106")
+        Color.BrightWhite => return Some("107")
+        Color.Ansi256(idx) => return Some("48;5;{idx}")
+        Color.Rgb(r, g, b) => return Some("48;2;{r};{g};{b}")
+    }
+}
+
+pub fn to_ansi(s: Style) -> str {
+    let mut codes: [str] = []
+    if s.modifiers.bold {
+        codes.push("1")
+    }
+    if s.modifiers.dim {
+        codes.push("2")
+    }
+    if s.modifiers.italic {
+        codes.push("3")
+    }
+    if s.modifiers.underline {
+        codes.push("4")
+    }
+    if s.modifiers.blink {
+        codes.push("5")
+    }
+    if s.modifiers.reverse {
+        codes.push("7")
+    }
+    if s.modifiers.hidden {
+        codes.push("8")
+    }
+    if s.modifiers.strikethrough {
+        codes.push("9")
+    }
+    match fg_code(s.fg) {
+        Some(code) => codes.push(code)
+        none => {}
+    }
+    match bg_code(s.bg) {
+        Some(code) => codes.push(code)
+        none => {}
+    }
+    if codes.is_empty() {
+        return ""
+    }
+    let joined = codes.join(";")
+    return "\u{1B}[{joined}m"
+}
+
+pub fn reset_ansi() -> str {
+    return "\u{1B}[0m"
+}
+
+fn is_csi_final(ch: str) -> bool {
+    return ch >= "@" and ch <= "~"
+}
+
+pub fn strip_ansi(text: str) -> str {
+    let chars = text.chars()
+    let mut out: [str] = []
+    let mut i = 0
+    while i < chars.len {
+        let ch = chars[i]
+        if ch == "\u{1B}" {
+            if i + 1 < chars.len {
+                let next = chars[i + 1]
+                if next == "[" {
+                    i += 2
+                    while i < chars.len and not is_csi_final(chars[i]) {
+                        i += 1
+                    }
+                    if i < chars.len {
+                        i += 1
+                    }
+                } else if next == "]" {
+                    i += 2
+                    let mut osc_done = false
+                    while i < chars.len and not osc_done {
+                        if chars[i] == "\u{7}" {
+                            i += 1
+                            osc_done = true
+                        } else if chars[i] == "\u{1B}" and i + 1 < chars.len and chars[i + 1] == "\\" {
+                            i += 2
+                            osc_done = true
+                        } else {
+                            i += 1
+                        }
+                    }
+                } else {
+                    i += 2
+                }
+            } else {
+                i += 1
+            }
+        } else {
+            out.push(ch)
+            i += 1
+        }
+    }
+    return out.join("")
+}
+
+test "style ANSI generation and hex/rgb conversion" {
+    assert to_ansi(default_style()) == ""
+    assert reset_ansi() == "\u{1B}[0m"
+
+    let s = bold(underline(bg(fg(default_style(), Color.Rgb(80, 220, 160)), Color.Black)))
+    assert to_ansi(s) == "\u{1B}[1;4;38;2;80;220;160;40m"
+
+    let s256 = italic(fg(default_style(), Color.Ansi256(196)))
+    assert to_ansi(s256) == "\u{1B}[3;38;5;196m"
+
+    let merged = merge(fg(default_style(), Color.Red), bold(bg(default_style(), Color.Blue)))
+    assert to_ansi(merged) == "\u{1B}[1;31;44m"
+
+    assert match color_from_hex("#50DCA0") {
+        Some(Color.Rgb(r, g, b)) => r == 80 and g == 220 and b == 160
+        _ => false
+    }
+    assert match color_from_hex("f0a") {
+        Some(Color.Rgb(r, g, b)) => r == 255 and g == 0 and b == 170
+        _ => false
+    }
+    assert match color_from_hex("zzz") {
+        none => true
+        _ => false
+    }
+
+    assert rgb_to_ansi256(0, 0, 0) == 16
+    assert rgb_to_ansi256(255, 255, 255) == 231
+    assert rgb_to_ansi256(255, 0, 0) == 196
+    assert match rgb_to_ansi16(250, 10, 10) {
+        Color.BrightRed => true
+        _ => false
+    }
+
+    let formatted = "{to_ansi(s)}Hello, 세계!{reset_ansi()}"
+    assert strip_ansi(formatted) == "Hello, 세계!"
+}

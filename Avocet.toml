@@ -17,3 +17,15 @@ exports = [
 ]
 
 [dependencies]
+
+[native]
+include-dirs = ["native"]
+lib-dirs = ["native/lib"]
+libs = ["avocet_console_native"]
+
+[native.linux]
+runtime-files = ["native/lib/libavocet_console_native.so"]
+
+[native.windows]
+libs = ["avocet_console_native", "kernel32", "user32"]
+runtime-files = ["native/lib/avocet_console_native.dll"]

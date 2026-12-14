@@ -27,22 +27,58 @@ impl Display for ConsoleError {
     }
 }
 
-pub extern fn new(kind: ConsoleErrorKind, message: str) -> ConsoleError
+pub fn new(kind: ConsoleErrorKind, message: str) -> ConsoleError {
+    return ConsoleError { kind: kind, message: message }
+}
 
-pub extern fn io(message: str) -> ConsoleError
+pub fn io(message: str) -> ConsoleError {
+    return ConsoleError { kind: ConsoleErrorKind.Io, message: message }
+}
 
-pub extern fn not_a_tty(message: str) -> ConsoleError
+pub fn not_a_tty(message: str) -> ConsoleError {
+    return ConsoleError { kind: ConsoleErrorKind.NotATty, message: message }
+}
 
-pub extern fn unsupported(message: str) -> ConsoleError
+pub fn unsupported(message: str) -> ConsoleError {
+    return ConsoleError { kind: ConsoleErrorKind.Unsupported, message: message }
+}
 
-pub extern fn invalid_argument(message: str) -> ConsoleError
+pub fn invalid_argument(message: str) -> ConsoleError {
+    return ConsoleError { kind: ConsoleErrorKind.InvalidArgument, message: message }
+}
 
-pub extern fn invalid_encoding(message: str) -> ConsoleError
+pub fn invalid_encoding(message: str) -> ConsoleError {
+    return ConsoleError { kind: ConsoleErrorKind.InvalidEncoding, message: message }
+}
 
-pub extern fn clipboard_unavailable(message: str) -> ConsoleError
+pub fn clipboard_unavailable(message: str) -> ConsoleError {
+    return ConsoleError { kind: ConsoleErrorKind.ClipboardUnavailable, message: message }
+}
 
-pub extern fn platform(message: str) -> ConsoleError
+pub fn platform(message: str) -> ConsoleError {
+    return ConsoleError { kind: ConsoleErrorKind.Platform, message: message }
+}
 
-pub extern fn interrupted(message: str) -> ConsoleError
+pub fn interrupted(message: str) -> ConsoleError {
+    return ConsoleError { kind: ConsoleErrorKind.Interrupted, message: message }
+}
 
-pub extern fn timed_out(message: str) -> ConsoleError
+pub fn timed_out(message: str) -> ConsoleError {
+    return ConsoleError { kind: ConsoleErrorKind.TimedOut, message: message }
+}
+
+test "error constructors and Display" {
+    let err = not_a_tty("stdout is not a TTY")
+    assert "{err}" == "stdout is not a TTY"
+    assert match err.kind {
+        ConsoleErrorKind.NotATty => true
+        _ => false
+    }
+
+    let io_err = io("write failed")
+    assert io_err.message == "write failed"
+    assert match io_err.kind {
+        ConsoleErrorKind.Io => true
+        _ => false
+    }
+}

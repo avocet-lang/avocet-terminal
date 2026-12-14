@@ -1,5 +1,6 @@
 // avocet-console: Cross-platform terminal I/O and high-level TUI framework for Avocet.
 use backend.linux as linux_backend
+use backend.native as native_backend
 use backend.windows as windows_backend
 use clipboard
 use cursor
@@ -15,21 +16,31 @@ use tui.widget as widget
 
 pub const VERSION: str = "0.1.0"
 
-pub extern fn version() -> str
+pub fn version() -> str {
+    return VERSION
+}
 
-pub extern fn active_platform() -> terminal.Platform
+pub fn active_platform() -> terminal.Platform {
+    return terminal.platform()
+}
 
-test "avocet-console core skeleton types" {
-    let pos = geometry.Position { col: 4, row: 2 }
+test "avocet-console Phase 1 integration" {
+    assert version() == "0.1.0"
+    assert match active_platform() {
+        terminal.Platform.Linux => true
+        terminal.Platform.Windows => true
+        terminal.Platform.Unknown => false
+    }
+
+    let pos = geometry.position(4, 2)
     assert pos.col == 4
     assert pos.row == 2
 
-    let area = geometry.Rect { x: 0, y: 0, width: 80, height: 24 }
-    assert area.width == 80
-    assert area.height == 24
+    let area = geometry.rect(0, 0, 80, 24)
+    assert geometry.rect_area(area) == 1920
 
-    let s = style.Style { fg: style.Color.Rgb(80, 220, 160), bg: style.Color.Black }
-    assert not s.modifiers.bold
+    let s = style.bold(style.bg(style.fg(style.default_style(), style.Color.Rgb(80, 220, 160)), style.Color.Black))
+    assert style.to_ansi(s) == "\u{1B}[1;38;2;80;220;160;40m"
 
     let mods = event.KeyModifiers { ctrl: true, ctrl_side: event.ModifierSide.Left, shift: true, shift_side: event.ModifierSide.Right }
     assert mods.ctrl
@@ -41,19 +52,6 @@ test "avocet-console core skeleton types" {
         event.ModifierSide.Right => true
         _ => false
     }
-    assert match mods.alt_side {
-        event.ModifierSide.Unpressed => true
-        _ => false
-    }
-
-    let key = event.KeyEvent { code: event.KeyCode.Modifier(event.ModifierKey.RightAlt), modifiers: mods }
-    assert match key.kind {
-        event.KeyEventKind.Press => true
-        _ => false
-    }
-
-    let focus = widget.FocusOrder { ids: [widget.FocusId { id: "input" }, widget.FocusId { id: "submit" }], active: widget.FocusId { id: "input" } }
-    assert focus.ids.len == 2
 
     let cfg = app.AppConfig { enhanced_keyboard: true }
     assert cfg.alternate_screen

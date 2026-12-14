@@ -39,29 +39,98 @@ pub enum Alignment {
     Right
 }
 
-pub extern fn position(col: i64, row: i64) -> Position
+pub fn position(col: i64, row: i64) -> Position
     requires col >= 0 and row >= 0
+{
+    return Position { col: col, row: row }
+}
 
-pub extern fn size(cols: i64, rows: i64) -> Size
+pub fn size(cols: i64, rows: i64) -> Size
     requires cols >= 0 and rows >= 0
+{
+    return Size { cols: cols, rows: rows }
+}
 
-pub extern fn rect(x: i64, y: i64, width: i64, height: i64) -> Rect
+pub fn rect(x: i64, y: i64, width: i64, height: i64) -> Rect
     requires x >= 0 and y >= 0 and width >= 0 and height >= 0
+{
+    return Rect { x: x, y: y, width: width, height: height }
+}
 
-pub extern fn rect_from_size(s: Size) -> Rect
+pub fn rect_from_size(s: Size) -> Rect {
+    return Rect { x: 0, y: 0, width: s.cols, height: s.rows }
+}
 
-pub extern fn rect_area(r: Rect) -> i64
+pub fn rect_area(r: Rect) -> i64 {
+    return r.width * r.height
+}
 
-pub extern fn rect_is_empty(r: Rect) -> bool
+pub fn rect_is_empty(r: Rect) -> bool {
+    return r.width == 0 or r.height == 0
+}
 
-pub extern fn rect_contains(r: Rect, pos: Position) -> bool
+pub fn rect_contains(r: Rect, pos: Position) -> bool {
+    return pos.col >= r.x and pos.col < r.x + r.width and pos.row >= r.y and pos.row < r.y + r.height
+}
 
-pub extern fn rect_intersect(a: Rect, b: Rect) -> Rect
+pub fn rect_intersect(a: Rect, b: Rect) -> Rect {
+    let x1 = a.x.max(b.x)
+    let y1 = a.y.max(b.y)
+    let x2 = (a.x + a.width).min(b.x + b.width)
+    let y2 = (a.y + a.height).min(b.y + b.height)
+    if x2 <= x1 or y2 <= y1 {
+        return Rect { x: x1, y: y1, width: 0, height: 0 }
+    }
+    return Rect { x: x1, y: y1, width: x2 - x1, height: y2 - y1 }
+}
 
-pub extern fn rect_union(a: Rect, b: Rect) -> Rect
+pub fn rect_union(a: Rect, b: Rect) -> Rect {
+    if rect_is_empty(a) {
+        return b
+    }
+    if rect_is_empty(b) {
+        return a
+    }
+    let x1 = a.x.min(b.x)
+    let y1 = a.y.min(b.y)
+    let x2 = (a.x + a.width).max(b.x + b.width)
+    let y2 = (a.y + a.height).max(b.y + b.height)
+    return Rect { x: x1, y: y1, width: x2 - x1, height: y2 - y1 }
+}
 
-pub extern fn padding_all(value: i64) -> Padding
+pub fn padding_all(value: i64) -> Padding
     requires value >= 0
+{
+    return Padding { top: value, right: value, bottom: value, left: value }
+}
 
-pub extern fn padding_xy(horizontal: i64, vertical: i64) -> Padding
+pub fn padding_xy(horizontal: i64, vertical: i64) -> Padding
     requires horizontal >= 0 and vertical >= 0
+{
+    return Padding { top: vertical, right: horizontal, bottom: vertical, left: horizontal }
+}
+
+test "geometry rect operations" {
+    let a = rect(2, 2, 10, 6)
+    let b = rect(6, 4, 10, 6)
+    assert rect_area(a) == 60
+    assert not rect_is_empty(a)
+    assert rect_contains(a, position(2, 2))
+    assert rect_contains(a, position(11, 7))
+    assert not rect_contains(a, position(12, 7))
+
+    let inter = rect_intersect(a, b)
+    assert inter.x == 6
+    assert inter.y == 4
+    assert inter.width == 6
+    assert inter.height == 4
+
+    let uni = rect_union(a, b)
+    assert uni.x == 2
+    assert uni.y == 2
+    assert uni.width == 14
+    assert uni.height == 8
+
+    let p = padding_xy(3, 1)
+    assert p.left == 3 and p.right == 3 and p.top == 1 and p.bottom == 1
+}

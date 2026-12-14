@@ -1,0 +1,316 @@
+// Internal FFI wrapper over the cross-platform C shim (Linux POSIX & Windows Win32).
+use c "avocet_console_native.h" as cnative
+use error
+use geometry
+
+fn map_error_kind(code: i32) -> error.ConsoleErrorKind {
+    match code {
+        1 => return error.ConsoleErrorKind.Io
+        2 => return error.ConsoleErrorKind.NotATty
+        3 => return error.ConsoleErrorKind.Unsupported
+        4 => return error.ConsoleErrorKind.InvalidArgument
+        5 => return error.ConsoleErrorKind.InvalidEncoding
+        6 => return error.ConsoleErrorKind.ClipboardUnavailable
+        7 => return error.ConsoleErrorKind.Platform
+        8 => return error.ConsoleErrorKind.Interrupted
+        9 => return error.ConsoleErrorKind.TimedOut
+        _ => return error.ConsoleErrorKind.Other
+    }
+}
+
+pub fn last_error() -> error.ConsoleError {
+    let kind_code = ffi {
+        cnative.ac_last_error_kind()
+    }
+    let msg = match ffi {
+        cnative.ac_last_error_message()
+    } {
+        Some(ptr) => ffi.c_str_view(ptr).to_owned()
+        none => "native console error"
+    }
+    return error.new(map_error_kind(kind_code), msg)
+}
+
+pub fn platform_code() -> i32 {
+    return ffi {
+        cnative.ac_platform()
+    }
+}
+
+pub fn is_stdin_tty() -> bool {
+    return ffi {
+        cnative.ac_is_stdin_tty()
+    } != 0
+}
+
+pub fn is_stdout_tty() -> bool {
+    return ffi {
+        cnative.ac_is_stdout_tty()
+    } != 0
+}
+
+pub fn is_stderr_tty() -> bool {
+    return ffi {
+        cnative.ac_is_stderr_tty()
+    } != 0
+}
+
+pub fn detect_color_support() -> i32 {
+    return ffi {
+        cnative.ac_detect_color_support()
+    }
+}
+
+pub fn detect_enhanced_keyboard() -> bool {
+    return ffi {
+        cnative.ac_detect_enhanced_keyboard_support()
+    } != 0
+}
+
+pub fn detect_sync_output() -> bool {
+    return ffi {
+        cnative.ac_detect_sync_output_support()
+    } != 0
+}
+
+pub fn detect_osc52() -> bool {
+    return ffi {
+        cnative.ac_detect_osc52_support()
+    } != 0
+}
+
+pub fn open(raw_mode: bool) -> Result<i64, error.ConsoleError> {
+    let flag: i32 = if raw_mode {
+        1
+    } else {
+        0
+    }
+    let handle = ffi {
+        cnative.ac_session_begin(flag)
+    }
+    if handle <= 0 {
+        return Err(last_error())
+    }
+    return Ok(handle)
+}
+
+pub fn set_mode(handle: i64, raw_mode: bool) -> Result<(), error.ConsoleError> {
+    let flag: i32 = if raw_mode {
+        1
+    } else {
+        0
+    }
+    let rc = ffi {
+        cnative.ac_set_mode(handle, flag)
+    }
+    if rc != 0 {
+        return Err(last_error())
+    }
+    return Ok(())
+}
+
+pub fn restore(handle: i64) {
+    ffi {
+        cnative.ac_restore(handle)
+    }
+}
+
+pub fn mark_alternate_screen(handle: i64, enabled: bool) {
+    let flag: i32 = if enabled {
+        1
+    } else {
+        0
+    }
+    ffi {
+        cnative.ac_mark_alternate_screen(handle, flag)
+    }
+}
+
+pub fn mark_cursor_hidden(handle: i64, hidden: bool) {
+    let flag: i32 = if hidden {
+        1
+    } else {
+        0
+    }
+    ffi {
+        cnative.ac_mark_cursor_hidden(handle, flag)
+    }
+}
+
+pub fn is_cursor_hidden(handle: i64) -> bool {
+    return ffi {
+        cnative.ac_is_cursor_hidden(handle)
+    } != 0
+}
+
+pub fn mark_cursor_shape(handle: i64, shape_code: i32) {
+    ffi {
+        cnative.ac_mark_cursor_shape(handle, shape_code)
+    }
+}
+
+pub fn get_cursor_shape(handle: i64) -> i32 {
+    return ffi {
+        cnative.ac_get_cursor_shape(handle)
+    }
+}
+
+pub fn mark_mouse_enabled(handle: i64, enabled: bool) {
+    let flag: i32 = if enabled {
+        1
+    } else {
+        0
+    }
+    ffi {
+        cnative.ac_mark_mouse_enabled(handle, flag)
+    }
+}
+
+pub fn mark_bracketed_paste(handle: i64, enabled: bool) {
+    let flag: i32 = if enabled {
+        1
+    } else {
+        0
+    }
+    ffi {
+        cnative.ac_mark_bracketed_paste(handle, flag)
+    }
+}
+
+pub fn mark_focus_events(handle: i64, enabled: bool) {
+    let flag: i32 = if enabled {
+        1
+    } else {
+        0
+    }
+    ffi {
+        cnative.ac_mark_focus_events(handle, flag)
+    }
+}
+
+pub fn mark_enhanced_keyboard(handle: i64, enabled: bool) {
+    let flag: i32 = if enabled {
+        1
+    } else {
+        0
+    }
+    ffi {
+        cnative.ac_mark_enhanced_keyboard(handle, flag)
+    }
+}
+
+pub fn query_size(handle: i64) -> Result<geometry.Size, error.ConsoleError> {
+    let mut cols: i32 = 0
+    let mut rows: i32 = 0
+    let rc = ffi {
+        cnative.ac_query_size(handle, ffi.addr_of(cols), ffi.addr_of(rows))
+    }
+    if rc != 0 {
+        return Err(last_error())
+    }
+    let c = if cols > 0 {
+        i64(cols)
+    } else {
+        0
+    }
+    let r = if rows > 0 {
+        i64(rows)
+    } else {
+        0
+    }
+    return Ok(geometry.size(c, r))
+}
+
+pub fn query_cursor_position(handle: i64) -> Result<geometry.Position, error.ConsoleError> {
+    let mut col: i32 = 0
+    let mut row: i32 = 0
+    let rc = ffi {
+        cnative.ac_query_cursor_position(handle, ffi.addr_of(col), ffi.addr_of(row))
+    }
+    if rc != 0 {
+        return Err(last_error())
+    }
+    let c = if col > 0 {
+        i64(col)
+    } else {
+        0
+    }
+    let r = if row > 0 {
+        i64(row)
+    } else {
+        0
+    }
+    return Ok(geometry.position(c, r))
+}
+
+pub fn write_str(handle: i64, text: str) -> Result<(), error.ConsoleError> {
+    if text.is_empty() {
+        return Ok(())
+    }
+    let rc = ffi {
+        cnative.ac_buf_append_str(handle, text.as_c_str(), text.len)
+    }
+    if rc != 0 {
+        return Err(last_error())
+    }
+    return Ok(())
+}
+
+pub fn write_bytes(handle: i64, bytes: [u8]) -> Result<(), error.ConsoleError> {
+    for b in bytes {
+        let rc = ffi {
+            cnative.ac_buf_append_byte(handle, b)
+        }
+        if rc != 0 {
+            return Err(last_error())
+        }
+    }
+    return Ok(())
+}
+
+pub fn flush(handle: i64) -> Result<(), error.ConsoleError> {
+    let rc = ffi {
+        cnative.ac_flush(handle)
+    }
+    if rc != 0 {
+        return Err(last_error())
+    }
+    return Ok(())
+}
+
+pub fn read_char(handle: i64) -> Result<str?, error.ConsoleError> {
+    let rc = ffi {
+        cnative.ac_read_char(handle)
+    }
+    if rc < 0 {
+        return Err(last_error())
+    }
+    if rc == 0 {
+        return Ok(none)
+    }
+    let raw = ffi {
+        cnative.ac_read_result_str()
+    } ?? return Ok(none)
+    return Ok(Some(ffi.c_str_view(raw).to_owned()))
+}
+
+pub fn read_line(handle: i64, echo_input: bool) -> Result<str?, error.ConsoleError> {
+    let flag: i32 = if echo_input {
+        1
+    } else {
+        0
+    }
+    let rc = ffi {
+        cnative.ac_read_line(handle, flag)
+    }
+    if rc < 0 {
+        return Err(last_error())
+    }
+    if rc == 0 {
+        return Ok(none)
+    }
+    let raw = ffi {
+        cnative.ac_read_result_str()
+    } ?? return Ok(Some(""))
+    return Ok(Some(ffi.c_str_view(raw).to_owned()))
+}

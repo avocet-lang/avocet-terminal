@@ -241,6 +241,11 @@ avocet-console/
 ├── README.md                # 프로젝트 목적 및 범위 문서
 ├── docs/
 │   └── avocet-spec.md       # Avocet 언어 명세
+├── native/
+│   ├── avocet_console_native.h  # 크로스 플랫폼 C 심 헤더
+│   ├── avocet_console_native.c  # Linux(POSIX) / Windows(Win32) 네이티브 구현
+│   ├── build.sh             # Linux 공유 라이브러리 빌드 스크립트
+│   └── build.bat            # Windows DLL 빌드 스크립트
 └── src/
     ├── lib.avo              # 패키지 진입점 및 핵심 타입 재노출
     ├── error.avo            # ConsoleError 및 결과 타입 정의
@@ -251,6 +256,7 @@ avocet-console/
     ├── event.avo            # KeyEvent, MouseEvent, Resize/Paste 이벤트 모델
     ├── clipboard.avo        # 크로스 플랫폼 클립보드 인터페이스
     ├── backend/
+    │   ├── native.avo       # C FFI 래퍼 계층
     │   ├── linux.avo        # POSIX termios / ioctl / ANSI / X11·Wayland·OSC 52
     │   └── windows.avo      # Win32 Console API / VT 처리 / Win32 Clipboard
     └── tui/
@@ -285,7 +291,15 @@ avocet-console/
 
 ## 9. 빌드 및 테스트 (Development)
 
-Avocet CLI를 사용하여 빌드, 정적 검사, 테스트, 포매팅, 문서 생성을 수행합니다.
+먼저 플랫폼에 맞는 네이티브 C 심 라이브러리를 빌드한 뒤 Avocet CLI를 실행합니다.
+
+```bash
+# Linux
+./native/build.sh
+
+# Windows (MSVC 또는 MinGW)
+native\build.bat
+```
 
 ```bash
 avocet check          # 타입 및 계약 검사

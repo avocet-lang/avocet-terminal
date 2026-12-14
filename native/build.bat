@@ -1,0 +1,21 @@
+@echo off
+setlocal
+
+set ROOT_DIR=%~dp0..
+set OUT_DIR=%ROOT_DIR%\native\lib
+if not exist "%OUT_DIR%" mkdir "%OUT_DIR%"
+
+where cl >nul 2>nul
+if %ERRORLEVEL%==0 (
+    cl /nologo /O2 /W4 /LD /I"%ROOT_DIR%\native" "%ROOT_DIR%\native\avocet_console_native.c" /Fe:"%OUT_DIR%\avocet_console_native.dll" /link kernel32.lib user32.lib
+    exit /b %ERRORLEVEL%
+)
+
+where gcc >nul 2>nul
+if %ERRORLEVEL%==0 (
+    gcc -std=c11 -O2 -Wall -Wextra -Werror -shared -I"%ROOT_DIR%\native" "%ROOT_DIR%\native\avocet_console_native.c" -o "%OUT_DIR%\avocet_console_native.dll" -lkernel32 -luser32
+    exit /b %ERRORLEVEL%
+)
+
+echo Error: neither MSVC (cl) nor MinGW (gcc) was found in PATH.
+exit /b 1
