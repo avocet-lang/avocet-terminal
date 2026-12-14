@@ -7,5 +7,5 @@ lockfile_version = 1
 name = "avocet-console"
 version = "0.1.0"
 source = "path:."
-checksum = "sha256:3d87167e552713c56d4e7dd24efecc421f9980abb137852d0f6b0f900cb1fd1d"
+checksum = "sha256:3c1029319a9c1910457a7cc8cf51d0ca8e2628287c66496948ab164660bd44da"
 dependencies = []

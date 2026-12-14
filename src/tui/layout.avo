@@ -23,14 +23,288 @@ pub struct Layout {
     invariant spacing >= 0
 }
 
-pub extern fn split(layout: Layout, area: geometry.Rect) -> [geometry.Rect]
+fn clamp_non_neg(v: i64) -> i64 {
+    return if v > 0 {
+        v
+    } else {
+        0
+    }
+}
 
-pub extern fn split_horizontal(constraints: [Constraint], area: geometry.Rect, spacing: i64 = 0) -> [geometry.Rect]
+fn clamp_range(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo {
+        return lo
+    }
+    if v > hi {
+        return hi
+    }
+    return v
+}
+
+pub fn inner(area: geometry.Rect, padding: geometry.Padding) -> geometry.Rect {
+    let left = padding.left.min(area.width)
+    let top = padding.top.min(area.height)
+    let rem_w = clamp_non_neg(area.width - left - padding.right)
+    let rem_h = clamp_non_neg(area.height - top - padding.bottom)
+    return geometry.rect(area.x + left, area.y + top, rem_w, rem_h)
+}
+
+fn resolve_single_extent(c: Constraint, available: i64) -> i64 {
+    if available <= 0 {
+        return 0
+    }
+    match c {
+        Constraint.Fixed(v) => return clamp_range(v, 0, available)
+        Constraint.Percentage(p) => {
+            let pct = clamp_range(p, 0, 100)
+            return available * pct / 100
+        }
+        Constraint.Min(v) => return clamp_range(v, 0, available)
+        Constraint.Max(v) => return clamp_range(v, 0, available)
+        Constraint.Ratio(num, den) => {
+            if den <= 0 or num <= 0 {
+                return 0
+            }
+            let scaled = available * num / den
+            return clamp_range(scaled, 0, available)
+        }
+        Constraint.Fill(weight) => {
+            if weight > 0 {
+                return available
+            }
+            return 0
+        }
+    }
+}
+
+fn solve_sizes(constraints: [Constraint], available: i64) -> [i64] {
+    let n = constraints.len
+    if n == 0 {
+        return []
+    }
+    let mut sizes: [i64] = []
+    let mut i = 0
+    while i < n {
+        sizes.push(0)
+        i += 1
+    }
+    if available <= 0 {
+        return sizes
+    }
+    // Pass 1: Initial allocation per constraint.
+    let mut total_fill_weight = 0
+    let mut min_count = 0
+    let mut used = 0
+    i = 0
+    while i < n {
+        let c = constraints[i]
+        let sz = match c {
+            Constraint.Fixed(v) => clamp_non_neg(v)
+            Constraint.Percentage(p) => available * clamp_range(p, 0, 100) / 100
+            Constraint.Ratio(num, den) => {
+                if den > 0 and num > 0 {
+                    available * num / den
+                } else {
+                    0
+                }
+            }
+            Constraint.Min(v) => {
+                min_count += 1
+                clamp_non_neg(v)
+            }
+            Constraint.Max(v) => clamp_range(v, 0, available)
+            Constraint.Fill(w) => {
+                if w > 0 {
+                    total_fill_weight += w
+                }
+                0
+            }
+        }
+        sizes[i] = sz
+        used += sz
+        i += 1
+    }
+    // Pass 2A: Distribute leftover space to Fill (preferred) or Min constraints.
+    if used < available {
+        let rem = available - used
+        if total_fill_weight > 0 {
+            let mut distributed = 0
+            i = 0
+            while i < n {
+                match constraints[i] {
+                    Constraint.Fill(w) => {
+                        if w > 0 {
+                            let share = rem * w / total_fill_weight
+                            sizes[i] += share
+                            distributed += share
+                        }
+                    }
+                    _ => {}
+                }
+                i += 1
+            }
+            let mut extra = rem - distributed
+            i = 0
+            while i < n and extra > 0 {
+                match constraints[i] {
+                    Constraint.Fill(w) => {
+                        if w > 0 {
+                            sizes[i] += 1
+                            extra -= 1
+                        }
+                    }
+                    _ => {}
+                }
+                i += 1
+            }
+        } else if min_count > 0 {
+            let each = rem / min_count
+            let mut extra = rem - each * min_count
+            i = 0
+            while i < n {
+                match constraints[i] {
+                    Constraint.Min(_) => {
+                        sizes[i] += each
+                        if extra > 0 {
+                            sizes[i] += 1
+                            extra -= 1
+                        }
+                    }
+                    _ => {}
+                }
+                i += 1
+            }
+        }
+    }
+    // Pass 2B: Shrink if over budget so total never exceeds `available`.
+    if used > available {
+        let mut excess = used - available
+        // Priority 1: shrink Max, Percentage, Ratio from back to front.
+        let mut idx = n - 1
+        while idx >= 0 and excess > 0 {
+            let flex = match constraints[idx] {
+                Constraint.Max(_) => true
+                Constraint.Percentage(_) => true
+                Constraint.Ratio(_, _) => true
+                _ => false
+            }
+            if flex and sizes[idx] > 0 {
+                let take = sizes[idx].min(excess)
+                sizes[idx] -= take
+                excess -= take
+            }
+            idx -= 1
+        }
+        // Priority 2: shrink remaining (Min, Fixed) from back to front if still over budget.
+        idx = n - 1
+        while idx >= 0 and excess > 0 {
+            if sizes[idx] > 0 {
+                let take = sizes[idx].min(excess)
+                sizes[idx] -= take
+                excess -= take
+            }
+            idx -= 1
+        }
+    }
+
+    return sizes
+}
+
+pub fn split(layout: Layout, area: geometry.Rect) -> [geometry.Rect] {
+    let n = layout.constraints.len
+    if n == 0 {
+        return []
+    }
+    let content = inner(area, geometry.padding_xy(layout.margin.horizontal, layout.margin.vertical))
+    let main_extent = match layout.direction {
+        Direction.Horizontal => content.width
+        Direction.Vertical => content.height
+    }
+    let total_spacing = if n > 1 {
+        layout.spacing * (n - 1)
+    } else {
+        0
+    }
+    let available = clamp_non_neg(main_extent - total_spacing)
+    let sizes = solve_sizes(layout.constraints, available)
+
+    let mut rects: [geometry.Rect] = []
+    let mut offset = 0
+    let mut i = 0
+    while i < n {
+        let seg = sizes[i]
+        let rect = match layout.direction {
+            Direction.Horizontal => {
+                let x = content.x + offset.min(content.width)
+                let w = seg.min(clamp_non_neg(content.x + content.width - x))
+                geometry.rect(x, content.y, w, content.height)
+            }
+            Direction.Vertical => {
+                let y = content.y + offset.min(content.height)
+                let h = seg.min(clamp_non_neg(content.y + content.height - y))
+                geometry.rect(content.x, y, content.width, h)
+            }
+        }
+        rects.push(rect)
+        offset += seg + layout.spacing
+        i += 1
+    }
+    return rects
+}
+
+pub fn split_horizontal(constraints: [Constraint], area: geometry.Rect, spacing: i64 = 0) -> [geometry.Rect]
     requires spacing >= 0
+{
+    let l = Layout { direction: Direction.Horizontal, constraints: constraints, spacing: spacing }
+    return split(l, area)
+}
 
-pub extern fn split_vertical(constraints: [Constraint], area: geometry.Rect, spacing: i64 = 0) -> [geometry.Rect]
+pub fn split_vertical(constraints: [Constraint], area: geometry.Rect, spacing: i64 = 0) -> [geometry.Rect]
     requires spacing >= 0
+{
+    let l = Layout { direction: Direction.Vertical, constraints: constraints, spacing: spacing }
+    return split(l, area)
+}
 
-pub extern fn inner(area: geometry.Rect, padding: geometry.Padding) -> geometry.Rect
+pub fn center(area: geometry.Rect, width: Constraint, height: Constraint) -> geometry.Rect {
+    let w = resolve_single_extent(width, area.width)
+    let h = resolve_single_extent(height, area.height)
+    let x = area.x + (area.width - w) / 2
+    let y = area.y + (area.height - h) / 2
+    return geometry.rect(x, y, w, h)
+}
 
-pub extern fn center(area: geometry.Rect, width: Constraint, height: Constraint) -> geometry.Rect
+test "layout split, margin, spacing, overflow, and center" {
+    let area = geometry.rect(0, 0, 100, 30)
+    // Vertical split: header(3), body(Fill 1), footer(1)
+    let rows = split_vertical([Constraint.Fixed(3), Constraint.Fill(1), Constraint.Fixed(1)], area)
+    assert rows.len == 3
+    assert rows[0].y == 0 and rows[0].height == 3 and rows[0].width == 100
+    assert rows[1].y == 3 and rows[1].height == 26
+    assert rows[2].y == 29 and rows[2].height == 1
+    // Horizontal split with spacing and weighted Fill
+    let cols = split_horizontal([Constraint.Fixed(10), Constraint.Fill(1), Constraint.Fill(2)], area, 2)
+    // Available = 100 - 4 = 96; Fixed=10 -> rem=86 -> Fill(1)=29 (28+1), Fill(2)=57
+    assert cols.len == 3
+    assert cols[0].x == 0 and cols[0].width == 10
+    assert cols[1].x == 12 and cols[1].width == 29
+    assert cols[2].x == 43 and cols[2].width == 57
+    assert cols[2].x + cols[2].width == 100
+    // Margin + Percentage + Ratio
+    let l = Layout { direction: Direction.Horizontal, constraints: [Constraint.Percentage(25), Constraint.Ratio(1, 2), Constraint.Fill(1)], margin: geometry.Margin { horizontal: 10, vertical: 2 } }
+    let parts = split(l, area)
+    // Content rect: x=10, y=2, width=80, height=26
+    assert parts[0].x == 10 and parts[0].y == 2 and parts[0].width == 20 and parts[0].height == 26
+    assert parts[1].x == 30 and parts[1].width == 40
+    assert parts[2].x == 70 and parts[2].width == 20
+    // Overflow reconciliation: Fixed(60) + Max(60) inside width 80 -> Max shrinks to 20
+    let tight = split_horizontal([Constraint.Fixed(60), Constraint.Max(60)], geometry.rect(0, 0, 80, 10))
+    assert tight[0].width == 60
+    assert tight[1].width == 20
+    // Inner padding clamping
+    let shrunk = inner(geometry.rect(5, 5, 10, 4), geometry.padding_all(3))
+    assert shrunk.x == 8 and shrunk.y == 8 and shrunk.width == 4 and shrunk.height == 0
+    // Centering
+    let modal = center(area, Constraint.Percentage(60), Constraint.Fixed(10))
+    assert modal.x == 20 and modal.y == 10 and modal.width == 60 and modal.height == 10
+}

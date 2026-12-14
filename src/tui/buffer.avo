@@ -22,40 +22,691 @@ pub struct CellDiff {
     invariant col >= 0 and row >= 0
 }
 
-pub extern fn new_buffer(area: geometry.Rect) -> Buffer
+// ---------- Unicode display width helpers ----------
+fn in_range(ch: str, lo: str, hi: str) -> bool {
+    return ch >= lo and ch <= hi
+}
 
-pub extern fn resize(buf: mut Buffer, area: geometry.Rect)
+fn is_control_char(ch: str) -> bool {
+    return ch < " " or in_range(ch, "\u{7F}", "\u{9F}")
+}
 
-pub extern fn clear(buf: mut Buffer)
+fn is_combining_or_zero_width(ch: str) -> bool {
+    if ch == "­" {
+        return true
+    }
+    if in_range(ch, "̀", "ͯ") {
+        return true
+    }
+    if in_range(ch, "ᅠ", "ᇿ") or in_range(ch, "ힰ", "퟿") {
+        return true
+    }
+    if in_range(ch, "᪰", "᫿") or in_range(ch, "᷀", "᷿") {
+        return true
+    }
+    if in_range(ch, "​", "‏") or in_range(ch, "‪", "‮") or in_range(ch, "⁠", "⁯") {
+        return true
+    }
+    if in_range(ch, "⃐", "⃿") or in_range(ch, "︀", "️") or in_range(ch, "︠", "︯") {
+        return true
+    }
+    if ch == "﻿" or in_range(ch, "󠄀", "󠇯") {
+        return true
+    }
+    return false
+}
 
-pub extern fn clear_area(buf: mut Buffer, area: geometry.Rect)
+fn is_wide_char(ch: str) -> bool {
+    // Hangul Jamo leading consonants
+    if in_range(ch, "ᄀ", "ᅟ") or in_range(ch, "ꥠ", "ꥼ") {
+        return true
+    }
+    // Hangul syllables (most common Korean range)
+    if in_range(ch, "가", "힣") {
+        return true
+    }
+    // CJK Radicals, Symbols, Hiragana, Katakana, Bopomofo, Compatibility, Unified Ideographs
+    if in_range(ch, "⺀", "〾") or in_range(ch, "぀", "㉇") or in_range(ch, "㉐", "䶿") or in_range(ch, "一", "꓏") {
+        return true
+    }
+    // CJK Compatibility Ideographs, Vertical/Compatibility Forms, Fullwidth Forms
+    if in_range(ch, "豈", "﫿") or in_range(ch, "︐", "︙") or in_range(ch, "︰", "﹫") {
+        return true
+    }
+    if in_range(ch, "！", "｠") or in_range(ch, "￠", "￦") {
+        return true
+    }
+    // CJK Extensions B-G
+    if in_range(ch, "𠀀", "𯿽") or in_range(ch, "𰀀", "𿿽") {
+        return true
+    }
+    // Common Emoji & Wide Symbols
+    if in_range(ch, "⌚", "⌛") or in_range(ch, "〈", "〉") or in_range(ch, "⏩", "⏳") or in_range(ch, "⏸", "⏺") {
+        return true
+    }
+    if in_range(ch, "☔", "☕") or in_range(ch, "♈", "♓") or in_range(ch, "⚪", "⚫") or in_range(ch, "⚽", "⚾") or in_range(ch, "⛄", "⛅") {
+        return true
+    }
+    if ch == "♿" or ch == "⚓" or ch == "⚡" or ch == "⛎" or ch == "⛔" or ch == "⛪" or ch == "⛵" or ch == "⛺" or ch == "⛽" {
+        return true
+    }
+    if in_range(ch, "⛲", "⛳") or ch == "✅" or in_range(ch, "✊", "✋") or ch == "✨" or ch == "❌" or ch == "❎" or in_range(ch, "❓", "❕") or ch == "❗" or in_range(ch, "➕", "➗") or ch == "➰" or ch == "➿" or in_range(ch, "⬛", "⬜") or ch == "⭐" or ch == "⭕" {
+        return true
+    }
+    if in_range(ch, "🇦", "🋿") or in_range(ch, "🌀", "🙏") or in_range(ch, "🚀", "🛿") or in_range(ch, "🤀", "🧿") or in_range(ch, "🩰", "🫿") {
+        return true
+    }
+    return false
+}
 
-pub extern fn get_cell(buf: Buffer, col: i64, row: i64) -> Cell?
-    requires col >= 0 and row >= 0
+fn char_display_width(ch: str) -> i64 {
+    if ch.is_empty() {
+        return 0
+    }
+    // Fast path for printable ASCII
+    if ch >= " " and ch <= "~" {
+        return 1
+    }
+    if is_control_char(ch) or is_combining_or_zero_width(ch) {
+        return 0
+    }
+    if is_wide_char(ch) {
+        return 2
+    }
+    return 1
+}
 
-pub extern fn set_cell(buf: mut Buffer, col: i64, row: i64, cell: Cell) -> bool
-    requires col >= 0 and row >= 0
+pub fn display_width(text: str) -> i64 {
+    let mut total = 0
+    for ch in text.chars() {
+        total += char_display_width(ch)
+    }
+    return total
+}
 
-pub extern fn set_style(buf: mut Buffer, area: geometry.Rect, s: style.Style)
-
-pub extern fn write_text(buf: mut Buffer, col: i64, row: i64, text: str, max_width: i64) -> i64
-    requires col >= 0 and row >= 0 and max_width >= 0
-
-pub extern fn write_styled(buf: mut Buffer, col: i64, row: i64, text: str, s: style.Style, max_width: i64) -> i64
-    requires col >= 0 and row >= 0 and max_width >= 0
-
-pub extern fn fill_rect(buf: mut Buffer, area: geometry.Rect, symbol: str, s: style.Style)
-
-pub extern fn diff(previous: Buffer, current: Buffer) -> [CellDiff]
-
-pub extern fn render_diff(term: mut terminal.Terminal, diffs: [CellDiff]) -> Result<(), error.ConsoleError>
-
-pub extern fn render_full(term: mut terminal.Terminal, buf: Buffer) -> Result<(), error.ConsoleError>
-
-pub extern fn display_width(text: str) -> i64
-
-pub extern fn truncate_to_width(text: str, max_width: i64) -> str
+pub fn truncate_to_width(text: str, max_width: i64) -> str
     requires max_width >= 0
+{
+    if max_width == 0 or text.is_empty() {
+        return ""
+    }
+    let mut out: [str] = []
+    let mut used = 0
+    let mut stopped = false
+    for ch in text.chars() {
+        if not stopped {
+            let w = char_display_width(ch)
+            if w == 0 {
+                if not is_control_char(ch) and not out.is_empty() {
+                    out.push(ch)
+                }
+            } else if used + w <= max_width {
+                out.push(ch)
+                used += w
+            } else {
+                stopped = true
+            }
+        }
+    }
+    return out.join("")
+}
 
-pub extern fn wrap_text(text: str, max_width: i64) -> [str]
+fn wrap_single_line(line: str, max_width: i64) -> [str] {
+    if line.is_empty() {
+        return [""]
+    }
+    let mut lines: [str] = []
+    let mut cur_chars: [str] = []
+    let mut cur_w = 0
+    let mut word_chars: [str] = []
+    let mut word_w = 0
+
+    let chars = line.chars()
+    let mut i = 0
+    while i <= chars.len {
+        let is_end = i == chars.len
+        let is_space = if is_end {
+            false
+        } else {
+            chars[i] == " "
+        }
+
+        if is_end or is_space {
+            if not word_chars.is_empty() {
+                let word = word_chars.join("")
+                if cur_w == 0 {
+                    if word_w <= max_width {
+                        cur_chars.push(word)
+                        cur_w = word_w
+                    } else {
+                        // Break overlong word by display width
+                        let mut seg: [str] = []
+                        let mut seg_w = 0
+                        for wc in word_chars {
+                            let cw = char_display_width(wc)
+                            if cw > 0 and seg_w > 0 and seg_w + cw > max_width {
+                                lines.push(seg.join(""))
+                                seg = []
+                                seg_w = 0
+                            }
+                            if cw <= max_width {
+                                seg.push(wc)
+                                seg_w += cw
+                            }
+                        }
+                        if not seg.is_empty() {
+                            cur_chars.push(seg.join(""))
+                            cur_w = seg_w
+                        }
+                    }
+                } else if cur_w + 1 + word_w <= max_width {
+                    cur_chars.push(" ")
+                    cur_chars.push(word)
+                    cur_w += 1 + word_w
+                } else {
+                    lines.push(cur_chars.join(""))
+                    cur_chars = []
+                    cur_w = 0
+                    if word_w <= max_width {
+                        cur_chars.push(word)
+                        cur_w = word_w
+                    } else {
+                        let mut seg: [str] = []
+                        let mut seg_w = 0
+                        for wc in word_chars {
+                            let cw = char_display_width(wc)
+                            if cw > 0 and seg_w > 0 and seg_w + cw > max_width {
+                                lines.push(seg.join(""))
+                                seg = []
+                                seg_w = 0
+                            }
+                            if cw <= max_width {
+                                seg.push(wc)
+                                seg_w += cw
+                            }
+                        }
+                        if not seg.is_empty() {
+                            cur_chars.push(seg.join(""))
+                            cur_w = seg_w
+                        }
+                    }
+                }
+                word_chars = []
+                word_w = 0
+            }
+        } else {
+            let ch = chars[i]
+            let cw = char_display_width(ch)
+            if not is_control_char(ch) {
+                word_chars.push(ch)
+                word_w += cw
+            }
+        }
+        i += 1
+    }
+
+    if not cur_chars.is_empty() or lines.is_empty() {
+        lines.push(cur_chars.join(""))
+    }
+    return lines
+}
+
+pub fn wrap_text(text: str, max_width: i64) -> [str]
     requires max_width >= 0
+{
+    if max_width == 0 {
+        return []
+    }
+    let mut out: [str] = []
+    for raw_line in text.split("\n") {
+        let wrapped = wrap_single_line(raw_line, max_width)
+        for wl in wrapped {
+            out.push(wl)
+        }
+    }
+    return out
+}
+
+// ---------- Style & Cell equality helpers ----------
+fn color_key(c: style.Color) -> i64 {
+    match c {
+        style.Color.Reset => return 0
+        style.Color.Black => return 1
+        style.Color.Red => return 2
+        style.Color.Green => return 3
+        style.Color.Yellow => return 4
+        style.Color.Blue => return 5
+        style.Color.Magenta => return 6
+        style.Color.Cyan => return 7
+        style.Color.White => return 8
+        style.Color.BrightBlack => return 9
+        style.Color.BrightRed => return 10
+        style.Color.BrightGreen => return 11
+        style.Color.BrightYellow => return 12
+        style.Color.BrightBlue => return 13
+        style.Color.BrightMagenta => return 14
+        style.Color.BrightCyan => return 15
+        style.Color.BrightWhite => return 16
+        style.Color.Ansi256(n) => return 1000 + i64(n)
+        style.Color.Rgb(r, g, b) => return 2000 + i64(r) * 65536 + i64(g) * 256 + i64(b)
+    }
+}
+
+fn modifiers_eq(a: style.Modifiers, b: style.Modifiers) -> bool {
+    return a.bold == b.bold and a.dim == b.dim and a.italic == b.italic and a.underline == b.underline and a.blink == b.blink and a.reverse == b.reverse and a.hidden == b.hidden and a.strikethrough == b.strikethrough
+}
+
+fn style_eq(a: style.Style, b: style.Style) -> bool {
+    return color_key(a.fg) == color_key(b.fg) and color_key(a.bg) == color_key(b.bg) and modifiers_eq(a.modifiers, b.modifiers)
+}
+
+fn cell_eq(a: Cell, b: Cell) -> bool {
+    return a.skip == b.skip and a.symbol == b.symbol and style_eq(a.style, b.style)
+}
+
+// ---------- Buffer operations ----------
+fn cell_index(area: geometry.Rect, col: i64, row: i64) -> i64? {
+    if col < area.x or col >= area.x + area.width or row < area.y or row >= area.y + area.height {
+        return none
+    }
+    return Some((row - area.y) * area.width + (col - area.x))
+}
+
+pub fn new_buffer(area: geometry.Rect) -> Buffer {
+    let total = geometry.rect_area(area)
+    let mut cells: [Cell] = []
+    let mut i = 0
+    while i < total {
+        cells.push(Cell {})
+        i += 1
+    }
+    return Buffer { area: area, cells: cells }
+}
+
+pub fn resize(buf: mut Buffer, area: geometry.Rect) {
+    let old_area = buf.area
+    let old_cells = buf.cells
+    let mut next = new_buffer(area)
+    let overlap = geometry.rect_intersect(old_area, area)
+    if not geometry.rect_is_empty(overlap) {
+        let mut r = overlap.y
+        while r < overlap.y + overlap.height {
+            let mut c = overlap.x
+            while c < overlap.x + overlap.width {
+                let old_i = (r - old_area.y) * old_area.width + (c - old_area.x)
+                let new_i = (r - area.y) * area.width + (c - area.x)
+                next.cells[new_i] = old_cells[old_i]
+                c += 1
+            }
+            r += 1
+        }
+    }
+    buf.area = next.area
+    buf.cells = next.cells
+}
+
+pub fn clear(buf: mut Buffer) {
+    let mut i = 0
+    while i < buf.cells.len {
+        buf.cells[i] = Cell {}
+        i += 1
+    }
+}
+
+pub fn clear_area(buf: mut Buffer, area: geometry.Rect) {
+    let overlap = geometry.rect_intersect(buf.area, area)
+    if geometry.rect_is_empty(overlap) {
+        return
+    }
+    let mut r = overlap.y
+    while r < overlap.y + overlap.height {
+        let mut c = overlap.x
+        while c < overlap.x + overlap.width {
+            let idx = (r - buf.area.y) * buf.area.width + (c - buf.area.x)
+            buf.cells[idx] = Cell {}
+            c += 1
+        }
+        r += 1
+    }
+}
+
+pub fn get_cell(buf: Buffer, col: i64, row: i64) -> Cell?
+    requires col >= 0 and row >= 0
+{
+    let idx = cell_index(buf.area, col, row)?
+    return Some(buf.cells[idx])
+}
+
+fn clear_wide_neighbors(buf: mut Buffer, col: i64, row: i64) {
+    match cell_index(buf.area, col, row) {
+        Some(idx) => {
+            // If overwriting a trailing continuation cell, clear its leading cell.
+            if buf.cells[idx].skip and col > buf.area.x {
+                match cell_index(buf.area, col - 1, row) {
+                    Some(prev_idx) => {
+                        buf.cells[prev_idx] = Cell {}
+                    }
+                    none => {}
+                }
+            }
+            // If overwriting a leading wide cell whose next cell is a continuation, clear the continuation.
+            if col + 1 < buf.area.x + buf.area.width {
+                match cell_index(buf.area, col + 1, row) {
+                    Some(next_idx) => {
+                        if buf.cells[next_idx].skip {
+                            buf.cells[next_idx] = Cell {}
+                        }
+                    }
+                    none => {}
+                }
+            }
+        }
+        none => {}
+    }
+}
+
+pub fn set_cell(buf: mut Buffer, col: i64, row: i64, cell: Cell) -> bool
+    requires col >= 0 and row >= 0
+{
+    match cell_index(buf.area, col, row) {
+        Some(idx) => {
+            clear_wide_neighbors(buf, col, row)
+            buf.cells[idx] = cell
+            return true
+        }
+        none => return false
+    }
+}
+
+pub fn set_style(buf: mut Buffer, area: geometry.Rect, s: style.Style) {
+    let overlap = geometry.rect_intersect(buf.area, area)
+    if geometry.rect_is_empty(overlap) {
+        return
+    }
+    let mut r = overlap.y
+    while r < overlap.y + overlap.height {
+        let mut c = overlap.x
+        while c < overlap.x + overlap.width {
+            let idx = (r - buf.area.y) * buf.area.width + (c - buf.area.x)
+            let cur = buf.cells[idx]
+            buf.cells[idx] = Cell { symbol: cur.symbol, style: style.merge(cur.style, s), skip: cur.skip }
+            c += 1
+        }
+        r += 1
+    }
+}
+
+pub fn write_text(buf: mut Buffer, col: i64, row: i64, text: str, max_width: i64) -> i64
+    requires col >= 0 and row >= 0 and max_width >= 0
+{
+    return write_styled(buf, col, row, text, style.default_style(), max_width)
+}
+
+pub fn write_styled(buf: mut Buffer, col: i64, row: i64, text: str, s: style.Style, max_width: i64) -> i64
+    requires col >= 0 and row >= 0 and max_width >= 0
+{
+    if max_width == 0 or text.is_empty() {
+        return 0
+    }
+    if row < buf.area.y or row >= buf.area.y + buf.area.height {
+        return 0
+    }
+    let right_limit = buf.area.x + buf.area.width
+    if col < buf.area.x or col >= right_limit {
+        return 0
+    }
+    let budget = max_width.min(right_limit - col)
+    let mut used = 0
+    let mut last_idx: i64? = none
+    let mut stopped = false
+
+    for ch in text.chars() {
+        if not stopped {
+            let w = char_display_width(ch)
+            if w == 0 {
+                if not is_control_char(ch) {
+                    match last_idx {
+                        Some(prev_i) => {
+                            let prev = buf.cells[prev_i]
+                            buf.cells[prev_i] = Cell { symbol: "{prev.symbol}{ch}", style: prev.style, skip: prev.skip }
+                        }
+                        none => {}
+                    }
+                }
+            } else if used + w <= budget {
+                let target_col = col + used
+                clear_wide_neighbors(buf, target_col, row)
+                if w == 2 {
+                    clear_wide_neighbors(buf, target_col + 1, row)
+                }
+                match cell_index(buf.area, target_col, row) {
+                    Some(idx) => {
+                        buf.cells[idx] = Cell { symbol: ch, style: s, skip: false }
+                        last_idx = Some(idx)
+                        if w == 2 {
+                            match cell_index(buf.area, target_col + 1, row) {
+                                Some(cont_idx) => {
+                                    buf.cells[cont_idx] = Cell { symbol: "", style: s, skip: true }
+                                }
+                                none => {}
+                            }
+                        }
+                        used += w
+                    }
+                    none => {
+                        stopped = true
+                    }
+                }
+            } else {
+                stopped = true
+            }
+        }
+    }
+    return used
+}
+
+pub fn fill_rect(buf: mut Buffer, area: geometry.Rect, symbol: str, s: style.Style) {
+    let overlap = geometry.rect_intersect(buf.area, area)
+    if geometry.rect_is_empty(overlap) {
+        return
+    }
+    let sym = if symbol.is_empty() {
+        " "
+    } else {
+        symbol
+    }
+    let mut r = overlap.y
+    while r < overlap.y + overlap.height {
+        let mut c = overlap.x
+        while c < overlap.x + overlap.width {
+            let idx = (r - buf.area.y) * buf.area.width + (c - buf.area.x)
+            buf.cells[idx] = Cell { symbol: sym, style: s, skip: false }
+            c += 1
+        }
+        r += 1
+    }
+}
+
+// ---------- Diff & Renderer ----------
+pub fn diff(previous: Buffer, current: Buffer) -> [CellDiff] {
+    let mut out: [CellDiff] = []
+    let area = current.area
+    let mut r = area.y
+    while r < area.y + area.height {
+        let mut c = area.x
+        while c < area.x + area.width {
+            let cur_idx = (r - area.y) * area.width + (c - area.x)
+            let cur = current.cells[cur_idx]
+            if not cur.skip {
+                let changed = match get_cell(previous, c, r) {
+                    Some(prev) => not cell_eq(prev, cur)
+                    none => true
+                }
+                if changed {
+                    out.push(CellDiff { col: c, row: r, cell: cur })
+                }
+            }
+            c += 1
+        }
+        r += 1
+    }
+    return out
+}
+
+fn encode_diff_ansi(diffs: [CellDiff]) -> str {
+    if diffs.is_empty() {
+        return ""
+    }
+    let mut parts: [str] = []
+    let mut has_cursor = false
+    let mut cur_col: i64 = 0
+    let mut cur_row: i64 = 0
+    let mut has_style = false
+    let mut cur_style = style.default_style()
+
+    for d in diffs {
+        if not d.cell.skip {
+            if not has_cursor or d.col != cur_col or d.row != cur_row {
+                parts.push("\u{1B}[{d.row + 1};{d.col + 1}H")
+                cur_col = d.col
+                cur_row = d.row
+                has_cursor = true
+            }
+            if not has_style or not style_eq(cur_style, d.cell.style) {
+                let sgr = style.to_ansi(d.cell.style)
+                parts.push("{style.reset_ansi()}{sgr}")
+                cur_style = d.cell.style
+                has_style = true
+            }
+            let sym = if d.cell.symbol.is_empty() {
+                " "
+            } else {
+                d.cell.symbol
+            }
+            parts.push(sym)
+            let advance = display_width(sym)
+            cur_col += if advance > 0 {
+                advance
+            } else {
+                1
+            }
+        }
+    }
+    if has_style {
+        parts.push(style.reset_ansi())
+    }
+    return parts.join("")
+}
+
+pub fn render_diff(term: mut terminal.Terminal, diffs: [CellDiff]) -> Result<(), error.ConsoleError> {
+    if diffs.is_empty() {
+        return Ok(())
+    }
+    let payload = encode_diff_ansi(diffs)
+    if payload.is_empty() {
+        return Ok(())
+    }
+    terminal.begin_sync_update(term)?
+    terminal.write_text(term, payload)?
+    terminal.end_sync_update(term)?
+    return terminal.flush(term)
+}
+
+pub fn render_full(term: mut terminal.Terminal, buf: Buffer) -> Result<(), error.ConsoleError> {
+    let mut all: [CellDiff] = []
+    let area = buf.area
+    let mut r = area.y
+    while r < area.y + area.height {
+        let mut c = area.x
+        while c < area.x + area.width {
+            let idx = (r - area.y) * area.width + (c - area.x)
+            let cell = buf.cells[idx]
+            if not cell.skip {
+                all.push(CellDiff { col: c, row: r, cell: cell })
+            }
+            c += 1
+        }
+        r += 1
+    }
+    return render_diff(term, all)
+}
+
+test "unicode width, truncation, and wrapping" {
+    assert display_width("hello") == 5
+    assert display_width("한글") == 4
+    assert display_width("A한B") == 4
+    assert display_width("é") == 1
+    assert display_width("🚀") == 2
+    assert display_width("\u{1B}") == 0
+
+    assert truncate_to_width("hello world", 5) == "hello"
+    assert truncate_to_width("한글테스트", 5) == "한글"
+    assert truncate_to_width("한글테스트", 4) == "한글"
+    assert truncate_to_width("éx", 1) == "é"
+    assert truncate_to_width("abc", 0) == ""
+
+    let w1 = wrap_text("hello world from avocet", 11)
+    assert w1.len == 2
+    assert w1[0] == "hello world"
+    assert w1[1] == "from avocet"
+    let w2 = wrap_text("가나다라마", 4)
+    assert w2.len == 3
+    assert w2[0] == "가나"
+    assert w2[1] == "다라"
+    assert w2[2] == "마"
+    let w3 = wrap_text("a\n\nb", 10)
+    assert w3.len == 3 and w3[1] == ""
+}
+
+test "double buffer wide chars, diff, and minimal ANSI encoding" {
+    let area = geometry.rect(0, 0, 10, 3)
+    let mut prev = new_buffer(area)
+    let mut curr = new_buffer(area)
+
+    let accent = style.bold(style.fg(style.default_style(), style.Color.Green))
+    let written = write_styled(curr, 1, 0, "한A", accent, 10)
+    assert written == 3
+    // Wide char '한' occupies (1,0) and marks (2,0) as skip=true; 'A' is at (3,0)
+    assert match get_cell(curr, 1, 0) {
+        Some(c) => c.symbol == "한" and not c.skip
+        none => false
+    }
+    assert match get_cell(curr, 2, 0) {
+        Some(c) => c.skip
+        none => false
+    }
+    assert match get_cell(curr, 3, 0) {
+        Some(c) => c.symbol == "A" and not c.skip
+        none => false
+    }
+    // Diff emits only the 2 non-skip changed cells ('한' at col 1, 'A' at col 3)
+    let d1 = diff(prev, curr)
+    assert d1.len == 2
+    assert d1[0].col == 1 and d1[0].row == 0 and d1[0].cell.symbol == "한"
+    assert d1[1].col == 3 and d1[1].row == 0 and d1[1].cell.symbol == "A"
+    // Contiguous styled run elides redundant cursor move and redundant SGR!
+    let ansi = encode_diff_ansi(d1)
+    assert ansi == "\u{1B}[1;2H\u{1B}[0m\u{1B}[1;32m한A\u{1B}[0m"
+    // Copy curr -> prev, overwrite right half (2,0) of '한' with 'X' -> clears orphan (1,0)
+    prev = curr
+    assert set_cell(curr, 2, 0, Cell { symbol: "X", style: style.default_style(), skip: false })
+    assert match get_cell(curr, 1, 0) {
+        Some(c) => c.symbol == " " and not c.skip
+        none => false
+    }
+    let d2 = diff(prev, curr)
+    assert d2.len == 2
+    assert d2[0].col == 1 and d2[0].cell.symbol == " "
+    assert d2[1].col == 2 and d2[1].cell.symbol == "X"
+    // Resize preserves overlapping cells
+    resize(curr, geometry.rect(0, 0, 5, 2))
+    assert curr.area.width == 5 and curr.area.height == 2
+    assert match get_cell(curr, 2, 0) {
+        Some(c) => c.symbol == "X"
+        none => false
+    }
+    assert match get_cell(curr, 9, 0) {
+        none => true
+        Some(_) => false
+    }
+}
