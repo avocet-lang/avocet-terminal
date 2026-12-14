@@ -314,3 +314,215 @@ pub fn read_line(handle: i64, echo_input: bool) -> Result<str?, error.ConsoleErr
     } ?? return Ok(Some(""))
     return Ok(Some(ffi.c_str_view(raw).to_owned()))
 }
+
+// Phase 2: Input event FFI wrappers
+pub fn feed_input_str(handle: i64, data: str) -> Result<(), error.ConsoleError> {
+    if data.is_empty() {
+        return Ok(())
+    }
+    let rc = ffi {
+        cnative.ac_feed_input_str(handle, data.as_c_str(), data.len)
+    }
+    if rc != 0 {
+        return Err(last_error())
+    }
+    return Ok(())
+}
+
+pub fn poll_event_raw(handle: i64, timeout_ms: i64) -> Result<bool, error.ConsoleError> {
+    let rc = ffi {
+        cnative.ac_poll_event(handle, timeout_ms)
+    }
+    if rc < 0 {
+        return Err(last_error())
+    }
+    return Ok(rc > 0)
+}
+
+pub fn ev_kind() -> i32 {
+    return ffi {
+        cnative.ac_ev_kind()
+    }
+}
+
+pub fn ev_key_code_tag() -> i32 {
+    return ffi {
+        cnative.ac_ev_key_code_tag()
+    }
+}
+
+pub fn ev_key_code_arg() -> i32 {
+    return ffi {
+        cnative.ac_ev_key_code_arg()
+    }
+}
+
+pub fn ev_key_kind() -> i32 {
+    return ffi {
+        cnative.ac_ev_key_kind()
+    }
+}
+
+pub fn ev_mod_flags() -> i32 {
+    return ffi {
+        cnative.ac_ev_mod_flags()
+    }
+}
+
+pub fn ev_shift_side() -> i32 {
+    return ffi {
+        cnative.ac_ev_shift_side()
+    }
+}
+
+pub fn ev_ctrl_side() -> i32 {
+    return ffi {
+        cnative.ac_ev_ctrl_side()
+    }
+}
+
+pub fn ev_alt_side() -> i32 {
+    return ffi {
+        cnative.ac_ev_alt_side()
+    }
+}
+
+pub fn ev_meta_side() -> i32 {
+    return ffi {
+        cnative.ac_ev_meta_side()
+    }
+}
+
+pub fn ev_mouse_kind() -> i32 {
+    return ffi {
+        cnative.ac_ev_mouse_kind()
+    }
+}
+
+pub fn ev_mouse_button() -> i32 {
+    return ffi {
+        cnative.ac_ev_mouse_button()
+    }
+}
+
+pub fn ev_col() -> i32 {
+    return ffi {
+        cnative.ac_ev_col()
+    }
+}
+
+pub fn ev_row() -> i32 {
+    return ffi {
+        cnative.ac_ev_row()
+    }
+}
+
+pub fn ev_click_count() -> i32 {
+    return ffi {
+        cnative.ac_ev_click_count()
+    }
+}
+
+pub fn ev_text() -> str {
+    let raw = ffi {
+        cnative.ac_ev_text()
+    } ?? return ""
+    return ffi.c_str_view(raw).to_owned()
+}
+
+// Phase 2: Clipboard & Base64 FFI wrappers
+pub fn clipboard_backend_code() -> i32 {
+    return ffi {
+        cnative.ac_clipboard_backend()
+    }
+}
+
+pub fn clipboard_can_read() -> bool {
+    return ffi {
+        cnative.ac_clipboard_can_read()
+    } != 0
+}
+
+pub fn clipboard_can_write() -> bool {
+    return ffi {
+        cnative.ac_clipboard_can_write()
+    } != 0
+}
+
+pub fn clipboard_supports_primary() -> bool {
+    return ffi {
+        cnative.ac_clipboard_supports_primary()
+    } != 0
+}
+
+pub fn clipboard_get(target_code: i32) -> Result<str, error.ConsoleError> {
+    let rc = ffi {
+        cnative.ac_clipboard_get(target_code)
+    }
+    if rc != 0 {
+        return Err(last_error())
+    }
+    let raw = ffi {
+        cnative.ac_clipboard_result_str()
+    } ?? return Ok("")
+    return Ok(ffi.c_str_view(raw).to_owned())
+}
+
+pub fn clipboard_set(text: str, target_code: i32) -> Result<(), error.ConsoleError> {
+    let rc = ffi {
+        cnative.ac_clipboard_set(text.as_c_str(), text.len, target_code)
+    }
+    if rc != 0 {
+        return Err(last_error())
+    }
+    return Ok(())
+}
+
+pub fn clipboard_clear(target_code: i32) -> Result<(), error.ConsoleError> {
+    let rc = ffi {
+        cnative.ac_clipboard_clear(target_code)
+    }
+    if rc != 0 {
+        return Err(last_error())
+    }
+    return Ok(())
+}
+
+pub fn clipboard_get_osc52(handle: i64, timeout_ms: i64, target_code: i32) -> Result<str, error.ConsoleError> {
+    let rc = ffi {
+        cnative.ac_clipboard_get_osc52(handle, timeout_ms, target_code)
+    }
+    if rc != 0 {
+        return Err(last_error())
+    }
+    let raw = ffi {
+        cnative.ac_clipboard_result_str()
+    } ?? return Ok("")
+    return Ok(ffi.c_str_view(raw).to_owned())
+}
+
+pub fn base64_encode(text: str) -> Result<str, error.ConsoleError> {
+    let rc = ffi {
+        cnative.ac_base64_encode(text.as_c_str(), text.len)
+    }
+    if rc != 0 {
+        return Err(last_error())
+    }
+    let raw = ffi {
+        cnative.ac_clipboard_result_str()
+    } ?? return Ok("")
+    return Ok(ffi.c_str_view(raw).to_owned())
+}
+
+pub fn base64_decode(b64: str) -> Result<str, error.ConsoleError> {
+    let rc = ffi {
+        cnative.ac_base64_decode(b64.as_c_str(), b64.len)
+    }
+    if rc != 0 {
+        return Err(last_error())
+    }
+    let raw = ffi {
+        cnative.ac_clipboard_result_str()
+    } ?? return Ok("")
+    return Ok(ffi.c_str_view(raw).to_owned())
+}

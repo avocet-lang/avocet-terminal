@@ -1,4 +1,5 @@
 // Cross-platform clipboard control (Win32, Wayland/X11, and OSC 52).
+use backend.native as native
 use error
 use terminal
 
@@ -22,15 +23,107 @@ pub struct ClipboardCapabilities {
     pub supports_primary: bool
 }
 
-pub extern fn capabilities() -> ClipboardCapabilities
+fn target_code(target: ClipboardTarget) -> i32 {
+    match target {
+        ClipboardTarget.Clipboard => return 0
+        ClipboardTarget.Primary => return 1
+    }
+}
 
-pub extern fn get_text(target: ClipboardTarget = ClipboardTarget.Clipboard) -> Result<str, error.ConsoleError>
+fn target_osc52_selector(target: ClipboardTarget) -> str {
+    match target {
+        ClipboardTarget.Clipboard => return "c"
+        ClipboardTarget.Primary => return "p"
+    }
+}
 
-pub extern fn set_text(text: str, target: ClipboardTarget = ClipboardTarget.Clipboard) -> Result<(), error.ConsoleError>
+fn decode_backend(code: i32) -> ClipboardBackend {
+    match code {
+        1 => return ClipboardBackend.Win32
+        2 => return ClipboardBackend.Wayland
+        3 => return ClipboardBackend.X11
+        4 => return ClipboardBackend.Osc52
+        _ => return ClipboardBackend.Unavailable
+    }
+}
 
-pub extern fn clear(target: ClipboardTarget = ClipboardTarget.Clipboard) -> Result<(), error.ConsoleError>
+pub fn capabilities() -> ClipboardCapabilities {
+    return ClipboardCapabilities { backend: decode_backend(native.clipboard_backend_code()), can_read: native.clipboard_can_read(), can_write: native.clipboard_can_write(), supports_primary: native.clipboard_supports_primary() }
+}
 
-pub extern fn get_text_osc52(term: mut terminal.Terminal, timeout_ms: i64 = 500, target: ClipboardTarget = ClipboardTarget.Clipboard) -> Result<str, error.ConsoleError>
+pub fn get_text(target: ClipboardTarget = ClipboardTarget.Clipboard) -> Result<str, error.ConsoleError> {
+    return native.clipboard_get(target_code(target))
+}
+
+pub fn set_text(text: str, target: ClipboardTarget = ClipboardTarget.Clipboard) -> Result<(), error.ConsoleError> {
+    return native.clipboard_set(text, target_code(target))
+}
+
+pub fn clear(target: ClipboardTarget = ClipboardTarget.Clipboard) -> Result<(), error.ConsoleError> {
+    return native.clipboard_clear(target_code(target))
+}
+
+pub fn get_text_osc52(term: mut terminal.Terminal, timeout_ms: i64 = 500, target: ClipboardTarget = ClipboardTarget.Clipboard) -> Result<str, error.ConsoleError>
     requires timeout_ms >= 0
+{
+    terminal.flush(term)?
+    return native.clipboard_get_osc52(terminal.handle_id(term), timeout_ms, target_code(target))
+}
 
-pub extern fn set_text_osc52(term: mut terminal.Terminal, text: str, target: ClipboardTarget = ClipboardTarget.Clipboard) -> Result<(), error.ConsoleError>
+pub fn set_text_osc52(term: mut terminal.Terminal, text: str, target: ClipboardTarget = ClipboardTarget.Clipboard) -> Result<(), error.ConsoleError> {
+    let encoded = native.base64_encode(text)?
+    let sel = target_osc52_selector(target)
+    terminal.write_text(term, "\u{1B}]52;{sel};{encoded}\u{7}")?
+    return terminal.flush(term)
+}
+
+fn format_osc52_write(text: str, target: ClipboardTarget) -> Result<str, error.ConsoleError> {
+    let encoded = native.base64_encode(text)?
+    let sel = target_osc52_selector(target)
+    return Ok("\u{1B}]52;{sel};{encoded}\u{7}")
+}
+
+test "clipboard capabilities and OSC 52 / Base64 roundtrip" {
+    let caps = capabilities()
+    assert match caps.backend {
+        ClipboardBackend.Win32 => caps.can_read and caps.can_write
+        ClipboardBackend.Wayland => caps.can_read and caps.can_write and caps.supports_primary
+        ClipboardBackend.X11 => caps.can_read and caps.can_write and caps.supports_primary
+        ClipboardBackend.Osc52 => caps.can_write and caps.supports_primary
+        ClipboardBackend.Unavailable => not caps.can_read and not caps.can_write
+    }
+
+    let b64_ascii = match native.base64_encode("Hello, Avocet!") {
+        Ok(s) => s
+        Err(_) => {
+            assert false
+            return
+        }
+    }
+    assert b64_ascii == "SGVsbG8sIEF2b2NldCE="
+    assert match native.base64_decode(b64_ascii) {
+        Ok(s) => s == "Hello, Avocet!"
+        Err(_) => false
+    }
+
+    let b64_utf8 = match native.base64_encode("안녕하세요") {
+        Ok(s) => s
+        Err(_) => {
+            assert false
+            return
+        }
+    }
+    assert match native.base64_decode(b64_utf8) {
+        Ok(s) => s == "안녕하세요"
+        Err(_) => false
+    }
+
+    assert match format_osc52_write("Hello", ClipboardTarget.Clipboard) {
+        Ok(seq) => seq == "\u{1B}]52;c;SGVsbG8=\u{7}"
+        Err(_) => false
+    }
+    assert match format_osc52_write("Hi", ClipboardTarget.Primary) {
+        Ok(seq) => seq == "\u{1B}]52;p;SGk=\u{7}"
+        Err(_) => false
+    }
+}

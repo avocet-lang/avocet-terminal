@@ -1,4 +1,5 @@
 // Keyboard, mouse, resize, focus, and paste input events.
+use backend.native as native
 use error
 use geometry
 use terminal
@@ -111,33 +112,507 @@ pub enum Event {
 }
 
 // Modifier side inspection helpers
-pub extern fn has_left_ctrl(modifiers: KeyModifiers) -> bool
+fn side_has_left(side: ModifierSide) -> bool {
+    match side {
+        ModifierSide.Left => return true
+        ModifierSide.Both => return true
+        _ => return false
+    }
+}
 
-pub extern fn has_right_ctrl(modifiers: KeyModifiers) -> bool
+fn side_has_right(side: ModifierSide) -> bool {
+    match side {
+        ModifierSide.Right => return true
+        ModifierSide.Both => return true
+        _ => return false
+    }
+}
 
-pub extern fn has_left_shift(modifiers: KeyModifiers) -> bool
+pub fn has_left_ctrl(modifiers: KeyModifiers) -> bool {
+    return side_has_left(modifiers.ctrl_side)
+}
 
-pub extern fn has_right_shift(modifiers: KeyModifiers) -> bool
+pub fn has_right_ctrl(modifiers: KeyModifiers) -> bool {
+    return side_has_right(modifiers.ctrl_side)
+}
 
-pub extern fn has_left_alt(modifiers: KeyModifiers) -> bool
+pub fn has_left_shift(modifiers: KeyModifiers) -> bool {
+    return side_has_left(modifiers.shift_side)
+}
 
-pub extern fn has_right_alt(modifiers: KeyModifiers) -> bool
+pub fn has_right_shift(modifiers: KeyModifiers) -> bool {
+    return side_has_right(modifiers.shift_side)
+}
 
-pub extern fn has_left_meta(modifiers: KeyModifiers) -> bool
+pub fn has_left_alt(modifiers: KeyModifiers) -> bool {
+    return side_has_left(modifiers.alt_side)
+}
 
-pub extern fn has_right_meta(modifiers: KeyModifiers) -> bool
+pub fn has_right_alt(modifiers: KeyModifiers) -> bool {
+    return side_has_right(modifiers.alt_side)
+}
 
-pub extern fn is_ctrl_c(ev: Event) -> bool
+pub fn has_left_meta(modifiers: KeyModifiers) -> bool {
+    return side_has_left(modifiers.meta_side)
+}
+
+pub fn has_right_meta(modifiers: KeyModifiers) -> bool {
+    return side_has_right(modifiers.meta_side)
+}
+
+pub fn is_ctrl_c(ev: Event) -> bool {
+    match ev {
+        Event.Key(key) => {
+            if not key.modifiers.ctrl {
+                return false
+            }
+            match key.code {
+                KeyCode.Char(ch) => return ch == "c" or ch == "C"
+                _ => return false
+            }
+        }
+        _ => return false
+    }
+}
+
+// Native event decoding helpers
+fn decode_side(code: i32) -> ModifierSide {
+    match code {
+        1 => return ModifierSide.Left
+        2 => return ModifierSide.Right
+        3 => return ModifierSide.Both
+        4 => return ModifierSide.Unknown
+        _ => return ModifierSide.Unpressed
+    }
+}
+
+fn decode_modifiers() -> KeyModifiers {
+    let flags = native.ev_mod_flags()
+    let has_shift = flags % 2 != 0
+    let has_ctrl = flags / 2 % 2 != 0
+    let has_alt = flags / 4 % 2 != 0
+    let has_meta = flags / 8 % 2 != 0
+    return KeyModifiers { shift: has_shift, ctrl: has_ctrl, alt: has_alt, meta: has_meta, shift_side: decode_side(native.ev_shift_side()), ctrl_side: decode_side(native.ev_ctrl_side()), alt_side: decode_side(native.ev_alt_side()), meta_side: decode_side(native.ev_meta_side()) }
+}
+
+fn decode_modifier_key(arg: i32) -> ModifierKey {
+    match arg {
+        1 => return ModifierKey.LeftShift
+        2 => return ModifierKey.RightShift
+        3 => return ModifierKey.LeftCtrl
+        4 => return ModifierKey.RightCtrl
+        5 => return ModifierKey.LeftAlt
+        6 => return ModifierKey.RightAlt
+        7 => return ModifierKey.LeftMeta
+        _ => return ModifierKey.RightMeta
+    }
+}
+
+fn decode_key_code(tag: i32, arg: i32) -> KeyCode {
+    match tag {
+        1 => return KeyCode.Char(native.ev_text())
+        2 => return KeyCode.Modifier(decode_modifier_key(arg))
+        3 => return KeyCode.Enter
+        4 => return KeyCode.Tab
+        5 => return KeyCode.BackTab
+        6 => return KeyCode.Esc
+        7 => return KeyCode.Backspace
+        8 => return KeyCode.Delete
+        9 => return KeyCode.Insert
+        10 => return KeyCode.Home
+        11 => return KeyCode.End
+        12 => return KeyCode.PageUp
+        13 => return KeyCode.PageDown
+        14 => return KeyCode.Up
+        15 => return KeyCode.Down
+        16 => return KeyCode.Left
+        17 => return KeyCode.Right
+        18 => return KeyCode.CapsLock
+        19 => return KeyCode.NumLock
+        20 => return KeyCode.ScrollLock
+        21 => return KeyCode.PrintScreen
+        22 => return KeyCode.Pause
+        23 => return KeyCode.Menu
+        24 => {
+            let fn_num = if arg >= 0 and arg <= 255 {
+                u8(arg)
+            } else {
+                0
+            }
+            return KeyCode.Function(fn_num)
+        }
+        25 => return KeyCode.Null
+        _ => return KeyCode.Unknown
+    }
+}
+
+fn decode_key_kind(code: i32) -> KeyEventKind {
+    match code {
+        2 => return KeyEventKind.Repeat
+        3 => return KeyEventKind.Release
+        _ => return KeyEventKind.Press
+    }
+}
+
+fn decode_mouse_button(code: i32) -> MouseButton {
+    match code {
+        2 => return MouseButton.Middle
+        3 => return MouseButton.Right
+        4 => return MouseButton.Back
+        5 => return MouseButton.Forward
+        _ => return MouseButton.Left
+    }
+}
+
+fn decode_mouse_kind(kind_code: i32, btn_code: i32) -> MouseEventKind {
+    let btn = decode_mouse_button(btn_code)
+    match kind_code {
+        1 => return MouseEventKind.Down(btn)
+        2 => return MouseEventKind.Up(btn)
+        3 => return MouseEventKind.Drag(btn)
+        4 => return MouseEventKind.Move
+        5 => return MouseEventKind.ScrollUp
+        6 => return MouseEventKind.ScrollDown
+        7 => return MouseEventKind.ScrollLeft
+        _ => return MouseEventKind.ScrollRight
+    }
+}
+
+fn decode_last_event() -> Event {
+    let kind = native.ev_kind()
+    match kind {
+        1 => {
+            let code = decode_key_code(native.ev_key_code_tag(), native.ev_key_code_arg())
+            let mods = decode_modifiers()
+            let key_kind = decode_key_kind(native.ev_key_kind())
+            return Event.Key(KeyEvent { code: code, modifiers: mods, kind: key_kind })
+        }
+        2 => {
+            let mk = decode_mouse_kind(native.ev_mouse_kind(), native.ev_mouse_button())
+            let c = native.ev_col()
+            let r = native.ev_row()
+            let col = if c > 0 {
+                i64(c)
+            } else {
+                0
+            }
+            let row = if r > 0 {
+                i64(r)
+            } else {
+                0
+            }
+            let cc = native.ev_click_count()
+            let clicks = if cc >= 0 {
+                i64(cc)
+            } else {
+                0
+            }
+            return Event.Mouse(MouseEvent { kind: mk, position: geometry.position(col, row), modifiers: decode_modifiers(), click_count: clicks })
+        }
+        3 => {
+            let c = native.ev_col()
+            let r = native.ev_row()
+            let cols = if c > 0 {
+                i64(c)
+            } else {
+                0
+            }
+            let rows = if r > 0 {
+                i64(r)
+            } else {
+                0
+            }
+            return Event.Resize(geometry.size(cols, rows))
+        }
+        4 => return Event.FocusGained
+        5 => return Event.FocusLost
+        6 => return Event.Paste(native.ev_text())
+        _ => return Event.Key(KeyEvent { code: KeyCode.Unknown })
+    }
+}
 
 // Synchronous & asynchronous event reading
-pub extern fn read(term: mut terminal.Terminal) -> Result<Event, error.ConsoleError>
+pub fn read(term: mut terminal.Terminal) -> Result<Event, error.ConsoleError> {
+    let handle = terminal.handle_id(term)
+    let ready = native.poll_event_raw(handle, -1)?
+    if not ready {
+        return Err(error.io("event read returned without an event"))
+    }
+    return Ok(decode_last_event())
+}
 
-pub extern fn try_read(term: mut terminal.Terminal) -> Result<Event?, error.ConsoleError>
+pub fn try_read(term: mut terminal.Terminal) -> Result<Event?, error.ConsoleError> {
+    return poll(term, 0)
+}
 
-pub extern fn poll(term: mut terminal.Terminal, timeout_ms: i64) -> Result<Event?, error.ConsoleError>
+pub fn poll(term: mut terminal.Terminal, timeout_ms: i64) -> Result<Event?, error.ConsoleError>
+    requires timeout_ms >= 0
+{
+    let handle = terminal.handle_id(term)
+    let ready = native.poll_event_raw(handle, timeout_ms)?
+    if not ready {
+        return Ok(none)
+    }
+    return Ok(Some(decode_last_event()))
+}
+
+// Async event wrappers remain `extern` because Avocet's current native async poll-frame
+// lowering rejects `mut` parameters, `Result<Option<T>, E>`, and FFI/package calls (`E4017`).
+// Callers in `task.scope` can pair non-blocking `try_read` / short-timeout `poll` with
+// `task.sleep_ms` and `task.is_cancelled` until native async frames support FFI calls.
+pub extern async fn poll_async(term: mut terminal.Terminal, timeout_ms: i64) -> Result<Event?, error.ConsoleError>
     requires timeout_ms >= 0
 
 pub extern async fn read_async(term: mut terminal.Terminal) -> Result<Event, error.ConsoleError>
 
-pub extern async fn poll_async(term: mut terminal.Terminal, timeout_ms: i64) -> Result<Event?, error.ConsoleError>
-    requires timeout_ms >= 0
+test "event parser covers ANSI, Kitty left/right modifiers, SGR mouse, focus, and paste" {
+    let mut term = match terminal.open() {
+        Ok(t) => t
+        Err(_) => {
+            assert false
+            return
+        }
+    }
+    defer terminal.restore(term)
+    let h = terminal.handle_id(term)
+    // 1. Ctrl+C, UTF-8 Korean, Ctrl+Up, F5, BackTab
+    let seq1 = "\u{3}한\u{1B}[1;5A\u{1B}[15~\u{1B}[Z"
+    assert match native.feed_input_str(h, seq1) {
+        Ok(_) => true
+        Err(_) => false
+    }
+
+    let e1 = match poll(term, 0) {
+        Ok(Some(ev)) => ev
+        _ => {
+            assert false
+            return
+        }
+    }
+    assert is_ctrl_c(e1)
+
+    let e2 = match poll(term, 0) {
+        Ok(Some(ev)) => ev
+        _ => {
+            assert false
+            return
+        }
+    }
+    assert match e2 {
+        Event.Key(k) => match k.code {
+            KeyCode.Char(ch) => ch == "한"
+            _ => false
+        }
+        _ => false
+    }
+
+    let e3 = match poll(term, 0) {
+        Ok(Some(ev)) => ev
+        _ => {
+            assert false
+            return
+        }
+    }
+    assert match e3 {
+        Event.Key(k) => k.modifiers.ctrl and match k.modifiers.ctrl_side {
+            ModifierSide.Unknown => true
+            _ => false
+        } and match k.code {
+            KeyCode.Up => true
+            _ => false
+        }
+        _ => false
+    }
+
+    let e4 = match poll(term, 0) {
+        Ok(Some(ev)) => ev
+        _ => {
+            assert false
+            return
+        }
+    }
+    assert match e4 {
+        Event.Key(k) => match k.code {
+            KeyCode.Function(n) => n == 5
+            _ => false
+        }
+        _ => false
+    }
+
+    let e5 = match poll(term, 0) {
+        Ok(Some(ev)) => ev
+        _ => {
+            assert false
+            return
+        }
+    }
+    assert match e5 {
+        Event.Key(k) => k.modifiers.shift and match k.code {
+            KeyCode.BackTab => true
+            _ => false
+        }
+        _ => false
+    }
+    // 2. Kitty protocol: LeftCtrl press -> Ctrl+'a' -> LeftCtrl release -> RightShift press -> 'A'
+    let kitty_seq = "\u{1B}[57442;1:1u\u{1B}[97;5:1u\u{1B}[57442;1:3u\u{1B}[57447;1:1u\u{1B}[65;2:1u"
+    assert match native.feed_input_str(h, kitty_seq) {
+        Ok(_) => true
+        Err(_) => false
+    }
+
+    let k1 = match poll(term, 0) {
+        Ok(Some(ev)) => ev
+        _ => {
+            assert false
+            return
+        }
+    }
+    assert match k1 {
+        Event.Key(k) => has_left_ctrl(k.modifiers) and not has_right_ctrl(k.modifiers) and match k.code {
+            KeyCode.Modifier(ModifierKey.LeftCtrl) => true
+            _ => false
+        }
+        _ => false
+    }
+
+    let k2 = match poll(term, 0) {
+        Ok(Some(ev)) => ev
+        _ => {
+            assert false
+            return
+        }
+    }
+    assert match k2 {
+        Event.Key(k) => k.modifiers.ctrl and has_left_ctrl(k.modifiers) and match k.code {
+            KeyCode.Char(ch) => ch == "a"
+            _ => false
+        }
+        _ => false
+    }
+
+    let k3 = match poll(term, 0) {
+        Ok(Some(ev)) => ev
+        _ => {
+            assert false
+            return
+        }
+    }
+    assert match k3 {
+        Event.Key(k) => match k.kind {
+            KeyEventKind.Release => true
+            _ => false
+        }
+        _ => false
+    }
+
+    let k4 = match poll(term, 0) {
+        Ok(Some(ev)) => ev
+        _ => {
+            assert false
+            return
+        }
+    }
+    assert match k4 {
+        Event.Key(k) => has_right_shift(k.modifiers) and not has_left_shift(k.modifiers)
+        _ => false
+    }
+
+    let k5 = match poll(term, 0) {
+        Ok(Some(ev)) => ev
+        _ => {
+            assert false
+            return
+        }
+    }
+    assert match k5 {
+        Event.Key(k) => k.modifiers.shift and has_right_shift(k.modifiers) and match k.code {
+            KeyCode.Char(ch) => ch == "A"
+            _ => false
+        }
+        _ => false
+    }
+    // 3. SGR Mouse Down (double click!), ScrollUp, FocusGained, FocusLost, Bracketed Paste
+    let mouse_and_more = "\u{1B}[<0;11;6M\u{1B}[<0;11;6M\u{1B}[<64;11;6M\u{1B}[I\u{1B}[O\u{1B}[200~hello\nworld\u{1B}[201~"
+    assert match native.feed_input_str(h, mouse_and_more) {
+        Ok(_) => true
+        Err(_) => false
+    }
+
+    let m1 = match poll(term, 0) {
+        Ok(Some(ev)) => ev
+        _ => {
+            assert false
+            return
+        }
+    }
+    assert match m1 {
+        Event.Mouse(m) => m.position.col == 10 and m.position.row == 5 and m.click_count == 1 and match m.kind {
+            MouseEventKind.Down(MouseButton.Left) => true
+            _ => false
+        }
+        _ => false
+    }
+
+    let m2 = match poll(term, 0) {
+        Ok(Some(ev)) => ev
+        _ => {
+            assert false
+            return
+        }
+    }
+    assert match m2 {
+        Event.Mouse(m) => m.click_count == 2
+        _ => false
+    }
+
+    let m3 = match poll(term, 0) {
+        Ok(Some(ev)) => ev
+        _ => {
+            assert false
+            return
+        }
+    }
+    assert match m3 {
+        Event.Mouse(m) => match m.kind {
+            MouseEventKind.ScrollUp => true
+            _ => false
+        }
+        _ => false
+    }
+
+    let f1 = match poll(term, 0) {
+        Ok(Some(ev)) => ev
+        _ => {
+            assert false
+            return
+        }
+    }
+    assert match f1 {
+        Event.FocusGained => true
+        _ => false
+    }
+
+    let f2 = match poll(term, 0) {
+        Ok(Some(ev)) => ev
+        _ => {
+            assert false
+            return
+        }
+    }
+    assert match f2 {
+        Event.FocusLost => true
+        _ => false
+    }
+
+    let p1 = match poll(term, 0) {
+        Ok(Some(ev)) => ev
+        _ => {
+            assert false
+            return
+        }
+    }
+    assert match p1 {
+        Event.Paste(txt) => txt == "hello\nworld"
+        _ => false
+    }
+}

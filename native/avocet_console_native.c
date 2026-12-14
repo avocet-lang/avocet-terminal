@@ -1,3 +1,7 @@
+#ifndef _WIN32
+#define _POSIX_C_SOURCE 200809L
+#endif
+
 #include "avocet_console_native.h"
 
 #include <stdint.h>
@@ -14,8 +18,11 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
+#include <signal.h>
 #include <sys/ioctl.h>
+#include <sys/wait.h>
 #include <termios.h>
+#include <time.h>
 #include <unistd.h>
 #define AC_EXPORT __attribute__((visibility("default")))
 #define AC_THREAD_LOCAL _Thread_local
@@ -29,13 +36,130 @@ enum {
     AC_ERR_UNSUPPORTED = 3,
     AC_ERR_INVALID_ARGUMENT = 4,
     AC_ERR_INVALID_ENCODING = 5,
+    AC_ERR_CLIPBOARD_UNAVAILABLE = 6,
     AC_ERR_PLATFORM = 7,
     AC_ERR_INTERRUPTED = 8,
     AC_ERR_TIMED_OUT = 9
 };
 
+// Event kind constants
+enum {
+    AC_EV_NONE = 0,
+    AC_EV_KEY = 1,
+    AC_EV_MOUSE = 2,
+    AC_EV_RESIZE = 3,
+    AC_EV_FOCUS_GAINED = 4,
+    AC_EV_FOCUS_LOST = 5,
+    AC_EV_PASTE = 6
+};
+
+// KeyCode tag constants
+enum {
+    AC_KEY_CHAR = 1,
+    AC_KEY_MODIFIER = 2,
+    AC_KEY_ENTER = 3,
+    AC_KEY_TAB = 4,
+    AC_KEY_BACKTAB = 5,
+    AC_KEY_ESC = 6,
+    AC_KEY_BACKSPACE = 7,
+    AC_KEY_DELETE = 8,
+    AC_KEY_INSERT = 9,
+    AC_KEY_HOME = 10,
+    AC_KEY_END = 11,
+    AC_KEY_PAGE_UP = 12,
+    AC_KEY_PAGE_DOWN = 13,
+    AC_KEY_UP = 14,
+    AC_KEY_DOWN = 15,
+    AC_KEY_LEFT = 16,
+    AC_KEY_RIGHT = 17,
+    AC_KEY_CAPS_LOCK = 18,
+    AC_KEY_NUM_LOCK = 19,
+    AC_KEY_SCROLL_LOCK = 20,
+    AC_KEY_PRINT_SCREEN = 21,
+    AC_KEY_PAUSE = 22,
+    AC_KEY_MENU = 23,
+    AC_KEY_FUNCTION = 24,
+    AC_KEY_NULL = 25,
+    AC_KEY_UNKNOWN = 26
+};
+
+// ModifierKey constants
+enum {
+    AC_MODKEY_LEFT_SHIFT = 1,
+    AC_MODKEY_RIGHT_SHIFT = 2,
+    AC_MODKEY_LEFT_CTRL = 3,
+    AC_MODKEY_RIGHT_CTRL = 4,
+    AC_MODKEY_LEFT_ALT = 5,
+    AC_MODKEY_RIGHT_ALT = 6,
+    AC_MODKEY_LEFT_META = 7,
+    AC_MODKEY_RIGHT_META = 8
+};
+
+// ModifierSide constants
+enum {
+    AC_SIDE_UNPRESSED = 0,
+    AC_SIDE_LEFT = 1,
+    AC_SIDE_RIGHT = 2,
+    AC_SIDE_BOTH = 3,
+    AC_SIDE_UNKNOWN = 4
+};
+
+// KeyEventKind constants
+enum {
+    AC_KEY_PRESS = 1,
+    AC_KEY_REPEAT = 2,
+    AC_KEY_RELEASE = 3
+};
+
+// MouseEventKind constants
+enum {
+    AC_MOUSE_DOWN = 1,
+    AC_MOUSE_UP = 2,
+    AC_MOUSE_DRAG = 3,
+    AC_MOUSE_MOVE = 4,
+    AC_MOUSE_SCROLL_UP = 5,
+    AC_MOUSE_SCROLL_DOWN = 6,
+    AC_MOUSE_SCROLL_LEFT = 7,
+    AC_MOUSE_SCROLL_RIGHT = 8
+};
+
+// MouseButton constants
+enum {
+    AC_BTN_LEFT = 1,
+    AC_BTN_MIDDLE = 2,
+    AC_BTN_RIGHT = 3,
+    AC_BTN_BACK = 4,
+    AC_BTN_FORWARD = 5
+};
+
+// ClipboardBackend constants
+enum {
+    AC_CLIP_UNAVAILABLE = 0,
+    AC_CLIP_WIN32 = 1,
+    AC_CLIP_WAYLAND = 2,
+    AC_CLIP_X11 = 3,
+    AC_CLIP_OSC52 = 4
+};
+
 #define AC_MAX_HANDLES 64
 #define AC_INIT_BUF_CAP 4096
+
+typedef struct {
+    int32_t kind;
+    int32_t key_code_tag;
+    int32_t key_code_arg;
+    int32_t key_kind;
+    int32_t mod_flags;
+    int32_t shift_side;
+    int32_t ctrl_side;
+    int32_t alt_side;
+    int32_t meta_side;
+    int32_t mouse_kind;
+    int32_t mouse_button;
+    int32_t col;
+    int32_t row;
+    int32_t click_count;
+} AcEventData;
 
 typedef struct {
     int32_t in_use;
@@ -52,6 +176,28 @@ typedef struct {
     size_t out_len;
     size_t out_cap;
 
+    // Input byte queue (used on Linux and for deterministic parser tests on all OSes)
+    uint8_t *in_buf;
+    size_t in_len;
+    size_t in_cap;
+
+    // Tracked left/right modifier state (Kitty protocol on Linux, Shift scan codes on Windows)
+    int32_t left_shift_down;
+    int32_t right_shift_down;
+    int32_t left_ctrl_down;
+    int32_t right_ctrl_down;
+    int32_t left_alt_down;
+    int32_t right_alt_down;
+    int32_t left_meta_down;
+    int32_t right_meta_down;
+
+    // Click tracking for double/triple clicks
+    int64_t last_click_ms;
+    int32_t last_click_btn;
+    int32_t last_click_col;
+    int32_t last_click_row;
+    int32_t last_click_count;
+
 #ifdef _WIN32
     HANDLE h_in;
     HANDLE h_out;
@@ -61,6 +207,8 @@ typedef struct {
     int32_t has_orig_out;
     UINT orig_out_cp;
     int32_t has_orig_cp;
+    uint16_t pending_high_surrogate;
+    DWORD last_mouse_buttons;
 #else
     int stdin_fd;
     int stdout_fd;
@@ -76,6 +224,65 @@ static AC_THREAD_LOCAL char g_last_err_msg[512];
 static AC_THREAD_LOCAL char *g_read_buf = NULL;
 static AC_THREAD_LOCAL size_t g_read_cap = 0;
 
+static AC_THREAD_LOCAL AcEventData g_ev;
+static AC_THREAD_LOCAL char *g_ev_text = NULL;
+static AC_THREAD_LOCAL size_t g_ev_text_cap = 0;
+
+static AC_THREAD_LOCAL char *g_clip_buf = NULL;
+static AC_THREAD_LOCAL size_t g_clip_cap = 0;
+
+#ifndef _WIN32
+static int g_sigwinch_pipe[2] = { -1, -1 };
+static int32_t g_sigwinch_installed = 0;
+
+static void ac_sigwinch_handler(int signo) {
+    (void)signo;
+    if (g_sigwinch_pipe[1] >= 0) {
+        int saved = errno;
+        uint8_t b = 1;
+        ssize_t ignored = write(g_sigwinch_pipe[1], &b, 1);
+        (void)ignored;
+        errno = saved;
+    }
+}
+
+static void ac_ensure_sigwinch_pipe(void) {
+    if (g_sigwinch_installed) {
+        return;
+    }
+    if (pipe(g_sigwinch_pipe) == 0) {
+        for (int i = 0; i < 2; i++) {
+            int flags = fcntl(g_sigwinch_pipe[i], F_GETFL, 0);
+            if (flags >= 0) {
+                (void)fcntl(g_sigwinch_pipe[i], F_SETFL, flags | O_NONBLOCK);
+            }
+            int fdflags = fcntl(g_sigwinch_pipe[i], F_GETFD, 0);
+            if (fdflags >= 0) {
+                (void)fcntl(g_sigwinch_pipe[i], F_SETFD, fdflags | FD_CLOEXEC);
+            }
+        }
+        struct sigaction sa;
+        memset(&sa, 0, sizeof(sa));
+        sa.sa_handler = ac_sigwinch_handler;
+        sa.sa_flags = SA_RESTART;
+        (void)sigaction(SIGWINCH, &sa, NULL);
+        g_sigwinch_installed = 1;
+    }
+}
+#endif
+
+static int64_t ac_monotonic_ms(void) {
+#ifdef _WIN32
+    return (int64_t)GetTickCount64();
+#else
+    struct timespec ts;
+    if (clock_gettime(CLOCK_MONOTONIC, &ts) == 0) {
+        return (int64_t)ts.tv_sec * 1000 + (int64_t)(ts.tv_nsec / 1000000);
+    }
+    return 0;
+#endif
+}
+
 static void ac_set_error(int32_t kind, const char *msg) {
     g_last_err_kind = kind;
     if (msg != NULL) {
@@ -90,23 +297,51 @@ static void ac_clear_error(void) {
     g_last_err_msg[0] = '\0';
 }
 
-static int32_t ac_ensure_read_buf(size_t needed) {
-    if (needed <= g_read_cap && g_read_buf != NULL) {
+static int32_t ac_ensure_buf(char **buf, size_t *cap, size_t needed) {
+    if (needed <= *cap && *buf != NULL) {
         return 0;
     }
-    size_t next_cap = g_read_cap == 0 ? 256 : g_read_cap;
+    size_t next_cap = *cap == 0 ? 256 : *cap;
     while (next_cap < needed) {
         next_cap *= 2;
     }
-    char *grown = (char *)realloc(g_read_buf, next_cap);
+    char *grown = (char *)realloc(*buf, next_cap);
     if (grown == NULL) {
-        ac_set_error(AC_ERR_IO, "out of memory growing read buffer");
+        ac_set_error(AC_ERR_IO, "out of memory growing buffer");
         return -AC_ERR_IO;
     }
-    g_read_buf = grown;
-    g_read_cap = next_cap;
+    *buf = grown;
+    *cap = next_cap;
     return 0;
 }
+
+static int32_t ac_ensure_read_buf(size_t needed) {
+    return ac_ensure_buf(&g_read_buf, &g_read_cap, needed);
+}
+
+static int32_t ac_set_ev_text(const char *data, size_t len) {
+    if (ac_ensure_buf(&g_ev_text, &g_ev_text_cap, len + 1) != 0) {
+        return -AC_ERR_IO;
+    }
+    if (len > 0) {
+        memcpy(g_ev_text, data, len);
+    }
+    g_ev_text[len] = '\0';
+    return 0;
+}
+
+#ifdef _WIN32
+static int32_t ac_set_clip_text(const char *data, size_t len) {
+    if (ac_ensure_buf(&g_clip_buf, &g_clip_cap, len + 1) != 0) {
+        return -AC_ERR_IO;
+    }
+    if (len > 0) {
+        memcpy(g_clip_buf, data, len);
+    }
+    g_clip_buf[len] = '\0';
+    return 0;
+}
+#endif
 
 static AcSession *ac_get_session(int64_t handle) {
     if (handle < 1 || handle > AC_MAX_HANDLES) {
@@ -177,6 +412,38 @@ static int32_t ac_buf_reserve(AcSession *s, size_t extra) {
     return 0;
 }
 
+static int32_t ac_in_append(AcSession *s, const uint8_t *data, size_t len) {
+    if (len == 0) {
+        return 0;
+    }
+    size_t needed = s->in_len + len;
+    if (needed > s->in_cap || s->in_buf == NULL) {
+        size_t next_cap = s->in_cap == 0 ? 1024 : s->in_cap;
+        while (next_cap < needed) {
+            next_cap *= 2;
+        }
+        uint8_t *grown = (uint8_t *)realloc(s->in_buf, next_cap);
+        if (grown == NULL) {
+            ac_set_error(AC_ERR_IO, "out of memory growing input buffer");
+            return -AC_ERR_IO;
+        }
+        s->in_buf = grown;
+        s->in_cap = next_cap;
+    }
+    memcpy(s->in_buf + s->in_len, data, len);
+    s->in_len += len;
+    return 0;
+}
+
+static void ac_in_consume(AcSession *s, size_t n) {
+    if (n >= s->in_len) {
+        s->in_len = 0;
+        return;
+    }
+    memmove(s->in_buf, s->in_buf + n, s->in_len - n);
+    s->in_len -= n;
+}
+
 static int32_t ac_str_contains_ci(const char *haystack, const char *needle) {
     if (haystack == NULL || needle == NULL) {
         return 0;
@@ -201,6 +468,42 @@ static int32_t ac_str_contains_ci(const char *haystack, const char *needle) {
     }
     return 0;
 }
+
+static size_t ac_encode_utf8(uint32_t cp, char out[4]) {
+    if (cp <= 0x7F) {
+        out[0] = (char)cp;
+        return 1;
+    }
+    if (cp <= 0x7FF) {
+        out[0] = (char)(0xC0 | (cp >> 6));
+        out[1] = (char)(0x80 | (cp & 0x3F));
+        return 2;
+    }
+    if (cp <= 0xFFFF) {
+        out[0] = (char)(0xE0 | (cp >> 12));
+        out[1] = (char)(0x80 | ((cp >> 6) & 0x3F));
+        out[2] = (char)(0x80 | (cp & 0x3F));
+        return 3;
+    }
+    if (cp <= 0x10FFFF) {
+        out[0] = (char)(0xF0 | (cp >> 18));
+        out[1] = (char)(0x80 | ((cp >> 12) & 0x3F));
+        out[2] = (char)(0x80 | ((cp >> 6) & 0x3F));
+        out[3] = (char)(0x80 | (cp & 0x3F));
+        return 4;
+    }
+    return 0;
+}
+
+static size_t ac_utf8_expected_len(uint8_t first) {
+    if ((first & 0x80) == 0) return 1;
+    if ((first & 0xE0) == 0xC0) return 2;
+    if ((first & 0xF0) == 0xE0) return 3;
+    if ((first & 0xF8) == 0xF0) return 4;
+    return 1;
+}
+
+// ---------- Phase 1 exports ----------
 
 AC_EXPORT int32_t ac_platform(void) {
 #ifdef _WIN32
@@ -368,7 +671,7 @@ static int32_t ac_apply_mode(AcSession *s, int32_t raw_mode) {
     DWORD in_mode = s->orig_in_mode;
     if (raw_mode) {
         in_mode &= ~(ENABLE_LINE_INPUT | ENABLE_ECHO_INPUT | ENABLE_PROCESSED_INPUT);
-        in_mode |= ENABLE_WINDOW_INPUT | ENABLE_EXTENDED_FLAGS;
+        in_mode |= ENABLE_WINDOW_INPUT | ENABLE_MOUSE_INPUT | ENABLE_EXTENDED_FLAGS;
         in_mode &= ~ENABLE_QUICK_EDIT_MODE;
     }
     if (!SetConsoleMode(s->h_in, in_mode)) {
@@ -390,6 +693,7 @@ static int32_t ac_apply_mode(AcSession *s, int32_t raw_mode) {
         s->has_orig_termios = 1;
     }
     if (raw_mode) {
+        ac_ensure_sigwinch_pipe();
         struct termios raw = s->orig_termios;
         raw.c_iflag &= (tcflag_t)~(IGNBRK | BRKINT | PARMRK | ISTRIP | INLCR | IGNCR | ICRNL | IXON);
         raw.c_oflag &= (tcflag_t)~(OPOST);
@@ -478,7 +782,6 @@ AC_EXPORT void ac_restore(int64_t handle) {
         return;
     }
 
-    // Flush any pending bytes first, then emit best-effort terminal state restoration sequences.
     if (s->out_len > 0) {
         (void)ac_write_raw_now(s, s->out_buf, s->out_len);
         s->out_len = 0;
@@ -515,7 +818,6 @@ AC_EXPORT void ac_restore(int64_t handle) {
         s->alternate_screen = 0;
     }
 
-    // Always reset SGR attributes if stdout is a TTY and raw mode was active.
     if (s->raw_enabled) {
         const char *reset = "\x1b[0m";
         (void)ac_write_raw_now(s, (const uint8_t *)reset, strlen(reset));
@@ -545,6 +847,12 @@ AC_EXPORT void ac_restore(int64_t handle) {
     s->out_buf = NULL;
     s->out_len = 0;
     s->out_cap = 0;
+
+    free(s->in_buf);
+    s->in_buf = NULL;
+    s->in_len = 0;
+    s->in_cap = 0;
+
     s->raw_enabled = 0;
     s->in_use = 0;
 }
@@ -792,14 +1100,6 @@ AC_EXPORT int32_t ac_flush(int64_t handle) {
     return rc;
 }
 
-static size_t ac_utf8_expected_len(uint8_t first) {
-    if ((first & 0x80) == 0) return 1;
-    if ((first & 0xE0) == 0xC0) return 2;
-    if ((first & 0xF0) == 0xE0) return 3;
-    if ((first & 0xF8) == 0xF0) return 4;
-    return 1;
-}
-
 AC_EXPORT int32_t ac_read_char(int64_t handle) {
     ac_clear_error();
     AcSession *s = ac_get_session(handle);
@@ -1005,6 +1305,1462 @@ AC_EXPORT int32_t ac_read_line(int64_t handle, int32_t echo_input) {
 
 AC_EXPORT const char *ac_read_result_str(void) {
     return g_read_buf != NULL ? g_read_buf : "";
+}
+
+// ---------- Phase 2: Event Parser & Poller ----------
+
+static int32_t ac_side_from_pair(int32_t left_down, int32_t right_down, int32_t active) {
+    if (!active) {
+        return AC_SIDE_UNPRESSED;
+    }
+    if (left_down && right_down) return AC_SIDE_BOTH;
+    if (left_down) return AC_SIDE_LEFT;
+    if (right_down) return AC_SIDE_RIGHT;
+    return AC_SIDE_UNKNOWN;
+}
+
+static void ac_fill_sides_from_session(AcSession *s, AcEventData *ev) {
+    ev->shift_side = ac_side_from_pair(s->left_shift_down, s->right_shift_down, (ev->mod_flags & 1) != 0);
+    ev->ctrl_side = ac_side_from_pair(s->left_ctrl_down, s->right_ctrl_down, (ev->mod_flags & 2) != 0);
+    ev->alt_side = ac_side_from_pair(s->left_alt_down, s->right_alt_down, (ev->mod_flags & 4) != 0);
+    ev->meta_side = ac_side_from_pair(s->left_meta_down, s->right_meta_down, (ev->mod_flags & 8) != 0);
+}
+
+static void ac_update_tracked_mod(AcSession *s, int32_t mod_key, int32_t is_down) {
+    switch (mod_key) {
+        case AC_MODKEY_LEFT_SHIFT: s->left_shift_down = is_down; break;
+        case AC_MODKEY_RIGHT_SHIFT: s->right_shift_down = is_down; break;
+        case AC_MODKEY_LEFT_CTRL: s->left_ctrl_down = is_down; break;
+        case AC_MODKEY_RIGHT_CTRL: s->right_ctrl_down = is_down; break;
+        case AC_MODKEY_LEFT_ALT: s->left_alt_down = is_down; break;
+        case AC_MODKEY_RIGHT_ALT: s->right_alt_down = is_down; break;
+        case AC_MODKEY_LEFT_META: s->left_meta_down = is_down; break;
+        case AC_MODKEY_RIGHT_META: s->right_meta_down = is_down; break;
+        default: break;
+    }
+}
+
+static int32_t ac_xterm_mod_flags(int32_t param) {
+    if (param <= 1) return 0;
+    int32_t bits = param - 1;
+    int32_t flags = 0;
+    if (bits & 1) flags |= 1; // Shift
+    if (bits & 2) flags |= 4; // Alt
+    if (bits & 4) flags |= 2; // Ctrl
+    if (bits & 8) flags |= 8; // Meta/Super
+    return flags;
+}
+
+static int32_t ac_record_click(AcSession *s, int32_t btn, int32_t col, int32_t row) {
+    int64_t now = ac_monotonic_ms();
+    if (s->last_click_btn == btn &&
+        s->last_click_col == col &&
+        s->last_click_row == row &&
+        (now - s->last_click_ms) <= 400) {
+        s->last_click_count += 1;
+    } else {
+        s->last_click_count = 1;
+    }
+    s->last_click_ms = now;
+    s->last_click_btn = btn;
+    s->last_click_col = col;
+    s->last_click_row = row;
+    return s->last_click_count;
+}
+
+static void ac_reset_ev(void) {
+    memset(&g_ev, 0, sizeof(g_ev));
+    (void)ac_set_ev_text("", 0);
+}
+
+// Parse one ANSI/VT/Kitty/SGR/Paste/UTF-8 event from s->in_buf.
+// Returns: 1 = event parsed into g_ev, 0 = need more bytes (incomplete sequence).
+static int32_t ac_parse_next_from_buf(AcSession *s, int32_t finalize_incomplete) {
+    if (s->in_len == 0) {
+        return 0;
+    }
+    const uint8_t *buf = s->in_buf;
+    size_t len = s->in_len;
+    uint8_t b0 = buf[0];
+
+    ac_reset_ev();
+
+    // 1. Escape sequences
+    if (b0 == 0x1B) {
+        if (len == 1) {
+            if (!finalize_incomplete) {
+                return 0;
+            }
+            g_ev.kind = AC_EV_KEY;
+            g_ev.key_code_tag = AC_KEY_ESC;
+            g_ev.key_kind = AC_KEY_PRESS;
+            ac_in_consume(s, 1);
+            return 1;
+        }
+
+        uint8_t b1 = buf[1];
+
+        // 1a. CSI sequence: ESC [
+        if (b1 == '[') {
+            // Check Bracketed Paste start: ESC [ 2 0 0 ~
+            if (len >= 6 && memcmp(buf, "\x1b[200~", 6) == 0) {
+                const char *end_marker = "\x1b[201~";
+                for (size_t i = 6; i + 6 <= len; i++) {
+                    if (memcmp(buf + i, end_marker, 6) == 0) {
+                        g_ev.kind = AC_EV_PASTE;
+                        (void)ac_set_ev_text((const char *)(buf + 6), i - 6);
+                        ac_in_consume(s, i + 6);
+                        return 1;
+                    }
+                }
+                if (!finalize_incomplete) {
+                    return 0;
+                }
+                g_ev.kind = AC_EV_PASTE;
+                (void)ac_set_ev_text((const char *)(buf + 6), len - 6);
+                ac_in_consume(s, len);
+                return 1;
+            }
+
+            // Legacy X10 mouse: ESC [ M cb cx cy
+            if (len >= 3 && buf[2] == 'M') {
+                if (len < 6) {
+                    return 0;
+                }
+                int32_t cb = (int32_t)buf[3] - 32;
+                int32_t col = (int32_t)buf[4] - 33;
+                int32_t row = (int32_t)buf[5] - 33;
+                if (col < 0) col = 0;
+                if (row < 0) row = 0;
+                g_ev.kind = AC_EV_MOUSE;
+                g_ev.col = col;
+                g_ev.row = row;
+                g_ev.click_count = 1;
+                if (cb & 4) g_ev.mod_flags |= 1;
+                if (cb & 8) g_ev.mod_flags |= 4;
+                if (cb & 16) g_ev.mod_flags |= 2;
+                ac_fill_sides_from_session(s, &g_ev);
+
+                int32_t low = cb & 3;
+                if (cb & 64) {
+                    if (low == 0) g_ev.mouse_kind = AC_MOUSE_SCROLL_UP;
+                    else if (low == 1) g_ev.mouse_kind = AC_MOUSE_SCROLL_DOWN;
+                    else if (low == 2) g_ev.mouse_kind = AC_MOUSE_SCROLL_LEFT;
+                    else g_ev.mouse_kind = AC_MOUSE_SCROLL_RIGHT;
+                } else if (cb & 32) {
+                    if (low == 3) {
+                        g_ev.mouse_kind = AC_MOUSE_MOVE;
+                    } else {
+                        g_ev.mouse_kind = AC_MOUSE_DRAG;
+                        g_ev.mouse_button = low == 0 ? AC_BTN_LEFT : (low == 1 ? AC_BTN_MIDDLE : AC_BTN_RIGHT);
+                    }
+                } else if (low == 3) {
+                    g_ev.mouse_kind = AC_MOUSE_UP;
+                    g_ev.mouse_button = AC_BTN_LEFT;
+                } else {
+                    g_ev.mouse_kind = AC_MOUSE_DOWN;
+                    g_ev.mouse_button = low == 0 ? AC_BTN_LEFT : (low == 1 ? AC_BTN_MIDDLE : AC_BTN_RIGHT);
+                    g_ev.click_count = ac_record_click(s, g_ev.mouse_button, col, row);
+                }
+                ac_in_consume(s, 6);
+                return 1;
+            }
+
+            // Locate CSI final byte (0x40..0x7E)
+            size_t final_idx = 0;
+            for (size_t i = 2; i < len; i++) {
+                if (buf[i] >= 0x40 && buf[i] <= 0x7E) {
+                    final_idx = i;
+                    break;
+                }
+            }
+            if (final_idx == 0) {
+                if (!finalize_incomplete && len < 64) {
+                    return 0;
+                }
+                g_ev.kind = AC_EV_KEY;
+                g_ev.key_code_tag = AC_KEY_UNKNOWN;
+                g_ev.key_kind = AC_KEY_PRESS;
+                ac_in_consume(s, len);
+                return 1;
+            }
+
+            uint8_t final_ch = buf[final_idx];
+            size_t body_len = final_idx - 2;
+            char body[128];
+            size_t copy_len = body_len < sizeof(body) - 1 ? body_len : sizeof(body) - 1;
+            if (copy_len > 0) {
+                memcpy(body, buf + 2, copy_len);
+            }
+            body[copy_len] = '\0';
+
+            // SGR 1006 Mouse: ESC [ < btn ; col ; row (M|m)
+            if (body[0] == '<' && (final_ch == 'M' || final_ch == 'm')) {
+                int cb = 0, col1 = 1, row1 = 1;
+                if (sscanf(body + 1, "%d;%d;%d", &cb, &col1, &row1) == 3) {
+                    int32_t col = col1 > 0 ? col1 - 1 : 0;
+                    int32_t row = row1 > 0 ? row1 - 1 : 0;
+                    g_ev.kind = AC_EV_MOUSE;
+                    g_ev.col = col;
+                    g_ev.row = row;
+                    g_ev.click_count = 1;
+                    if (cb & 4) g_ev.mod_flags |= 1;
+                    if (cb & 8) g_ev.mod_flags |= 4;
+                    if (cb & 16) g_ev.mod_flags |= 2;
+                    ac_fill_sides_from_session(s, &g_ev);
+
+                    int32_t btn_bits = cb & 3;
+                    int32_t btn = AC_BTN_LEFT;
+                    if (cb & 128) {
+                        btn = btn_bits == 0 ? AC_BTN_BACK : AC_BTN_FORWARD;
+                    } else if (btn_bits == 0) {
+                        btn = AC_BTN_LEFT;
+                    } else if (btn_bits == 1) {
+                        btn = AC_BTN_MIDDLE;
+                    } else if (btn_bits == 2) {
+                        btn = AC_BTN_RIGHT;
+                    }
+
+                    if (cb & 64) {
+                        if (btn_bits == 0) g_ev.mouse_kind = AC_MOUSE_SCROLL_UP;
+                        else if (btn_bits == 1) g_ev.mouse_kind = AC_MOUSE_SCROLL_DOWN;
+                        else if (btn_bits == 2) g_ev.mouse_kind = AC_MOUSE_SCROLL_LEFT;
+                        else g_ev.mouse_kind = AC_MOUSE_SCROLL_RIGHT;
+                    } else if (cb & 32) {
+                        if (btn_bits == 3 && !(cb & 128)) {
+                            g_ev.mouse_kind = AC_MOUSE_MOVE;
+                        } else {
+                            g_ev.mouse_kind = AC_MOUSE_DRAG;
+                            g_ev.mouse_button = btn;
+                        }
+                    } else if (final_ch == 'm') {
+                        g_ev.mouse_kind = AC_MOUSE_UP;
+                        g_ev.mouse_button = btn;
+                    } else {
+                        g_ev.mouse_kind = AC_MOUSE_DOWN;
+                        g_ev.mouse_button = btn;
+                        g_ev.click_count = ac_record_click(s, btn, col, row);
+                    }
+                    ac_in_consume(s, final_idx + 1);
+                    return 1;
+                }
+            }
+
+            // Focus events: ESC [ I / ESC [ O
+            if (body_len == 0 && final_ch == 'I') {
+                g_ev.kind = AC_EV_FOCUS_GAINED;
+                ac_in_consume(s, final_idx + 1);
+                return 1;
+            }
+            if (body_len == 0 && final_ch == 'O') {
+                g_ev.kind = AC_EV_FOCUS_LOST;
+                ac_in_consume(s, final_idx + 1);
+                return 1;
+            }
+
+            // Kitty keyboard protocol: ESC [ code[:shifted[:base]] [; mod[:event_type]] u
+            if (final_ch == 'u') {
+                int code = 0;
+                int mod_param = 1;
+                int ev_type = 1;
+
+                char *semi = strchr(body, ';');
+                code = atoi(body);
+                if (semi != NULL) {
+                    char *colon = strchr(semi + 1, ':');
+                    mod_param = atoi(semi + 1);
+                    if (colon != NULL) {
+                        ev_type = atoi(colon + 1);
+                    }
+                }
+
+                g_ev.kind = AC_EV_KEY;
+                g_ev.key_kind = ev_type == 2 ? AC_KEY_REPEAT : (ev_type == 3 ? AC_KEY_RELEASE : AC_KEY_PRESS);
+                g_ev.mod_flags = ac_xterm_mod_flags(mod_param);
+
+                int32_t mod_key = 0;
+                switch (code) {
+                    case 57441: mod_key = AC_MODKEY_LEFT_SHIFT; break;
+                    case 57442: mod_key = AC_MODKEY_LEFT_CTRL; break;
+                    case 57443: mod_key = AC_MODKEY_LEFT_ALT; break;
+                    case 57444: mod_key = AC_MODKEY_LEFT_META; break;
+                    case 57447: mod_key = AC_MODKEY_RIGHT_SHIFT; break;
+                    case 57448: mod_key = AC_MODKEY_RIGHT_CTRL; break;
+                    case 57449: mod_key = AC_MODKEY_RIGHT_ALT; break;
+                    case 57450: mod_key = AC_MODKEY_RIGHT_META; break;
+                    default: break;
+                }
+
+                if (mod_key != 0) {
+                    int32_t is_down = (g_ev.key_kind != AC_KEY_RELEASE) ? 1 : 0;
+                    ac_update_tracked_mod(s, mod_key, is_down);
+                    // Reflect the pressed modifier in mod_flags as well if pressed
+                    if (is_down) {
+                        if (mod_key == AC_MODKEY_LEFT_SHIFT || mod_key == AC_MODKEY_RIGHT_SHIFT) g_ev.mod_flags |= 1;
+                        if (mod_key == AC_MODKEY_LEFT_CTRL || mod_key == AC_MODKEY_RIGHT_CTRL) g_ev.mod_flags |= 2;
+                        if (mod_key == AC_MODKEY_LEFT_ALT || mod_key == AC_MODKEY_RIGHT_ALT) g_ev.mod_flags |= 4;
+                        if (mod_key == AC_MODKEY_LEFT_META || mod_key == AC_MODKEY_RIGHT_META) g_ev.mod_flags |= 8;
+                    }
+                    g_ev.key_code_tag = AC_KEY_MODIFIER;
+                    g_ev.key_code_arg = mod_key;
+                    ac_fill_sides_from_session(s, &g_ev);
+                } else {
+                    ac_fill_sides_from_session(s, &g_ev);
+                    switch (code) {
+                        case 13: g_ev.key_code_tag = AC_KEY_ENTER; break;
+                        case 9:
+                            g_ev.key_code_tag = (g_ev.mod_flags & 1) ? AC_KEY_BACKTAB : AC_KEY_TAB;
+                            break;
+                        case 27: g_ev.key_code_tag = AC_KEY_ESC; break;
+                        case 127: g_ev.key_code_tag = AC_KEY_BACKSPACE; break;
+                        case 57358: g_ev.key_code_tag = AC_KEY_CAPS_LOCK; break;
+                        case 57359: g_ev.key_code_tag = AC_KEY_SCROLL_LOCK; break;
+                        case 57360: g_ev.key_code_tag = AC_KEY_NUM_LOCK; break;
+                        case 57361: g_ev.key_code_tag = AC_KEY_PRINT_SCREEN; break;
+                        case 57362: g_ev.key_code_tag = AC_KEY_PAUSE; break;
+                        case 57363: g_ev.key_code_tag = AC_KEY_MENU; break;
+                        default: {
+                            if (code > 0 && code <= 0x10FFFF) {
+                                char utf8[4];
+                                size_t ulen = ac_encode_utf8((uint32_t)code, utf8);
+                                g_ev.key_code_tag = AC_KEY_CHAR;
+                                (void)ac_set_ev_text(utf8, ulen);
+                            } else {
+                                g_ev.key_code_tag = AC_KEY_UNKNOWN;
+                            }
+                            break;
+                        }
+                    }
+                }
+                ac_in_consume(s, final_idx + 1);
+                return 1;
+            }
+
+            // Standard CSI keys (arrows, Home/End, BackTab, F1-F12, Ins/Del/PgUp/PgDn)
+            int p1 = 0;
+            int p2 = 1;
+            int ev_type = 1;
+            if (body_len > 0) {
+                char *semi = strchr(body, ';');
+                p1 = atoi(body);
+                if (semi != NULL) {
+                    char *colon = strchr(semi + 1, ':');
+                    p2 = atoi(semi + 1);
+                    if (colon != NULL) {
+                        ev_type = atoi(colon + 1);
+                    }
+                }
+            }
+
+            g_ev.kind = AC_EV_KEY;
+            g_ev.key_kind = ev_type == 2 ? AC_KEY_REPEAT : (ev_type == 3 ? AC_KEY_RELEASE : AC_KEY_PRESS);
+            g_ev.mod_flags = ac_xterm_mod_flags(p2);
+            ac_fill_sides_from_session(s, &g_ev);
+
+            switch (final_ch) {
+                case 'A': g_ev.key_code_tag = AC_KEY_UP; break;
+                case 'B': g_ev.key_code_tag = AC_KEY_DOWN; break;
+                case 'C': g_ev.key_code_tag = AC_KEY_RIGHT; break;
+                case 'D': g_ev.key_code_tag = AC_KEY_LEFT; break;
+                case 'H': g_ev.key_code_tag = AC_KEY_HOME; break;
+                case 'F': g_ev.key_code_tag = AC_KEY_END; break;
+                case 'Z':
+                    g_ev.key_code_tag = AC_KEY_BACKTAB;
+                    g_ev.mod_flags |= 1;
+                    ac_fill_sides_from_session(s, &g_ev);
+                    break;
+                case 'P': g_ev.key_code_tag = AC_KEY_FUNCTION; g_ev.key_code_arg = 1; break;
+                case 'Q': g_ev.key_code_tag = AC_KEY_FUNCTION; g_ev.key_code_arg = 2; break;
+                case 'R': g_ev.key_code_tag = AC_KEY_FUNCTION; g_ev.key_code_arg = 3; break;
+                case 'S': g_ev.key_code_tag = AC_KEY_FUNCTION; g_ev.key_code_arg = 4; break;
+                case '~': {
+                    switch (p1) {
+                        case 1:
+                        case 7: g_ev.key_code_tag = AC_KEY_HOME; break;
+                        case 2: g_ev.key_code_tag = AC_KEY_INSERT; break;
+                        case 3: g_ev.key_code_tag = AC_KEY_DELETE; break;
+                        case 4:
+                        case 8: g_ev.key_code_tag = AC_KEY_END; break;
+                        case 5: g_ev.key_code_tag = AC_KEY_PAGE_UP; break;
+                        case 6: g_ev.key_code_tag = AC_KEY_PAGE_DOWN; break;
+                        case 11: g_ev.key_code_tag = AC_KEY_FUNCTION; g_ev.key_code_arg = 1; break;
+                        case 12: g_ev.key_code_tag = AC_KEY_FUNCTION; g_ev.key_code_arg = 2; break;
+                        case 13: g_ev.key_code_tag = AC_KEY_FUNCTION; g_ev.key_code_arg = 3; break;
+                        case 14: g_ev.key_code_tag = AC_KEY_FUNCTION; g_ev.key_code_arg = 4; break;
+                        case 15: g_ev.key_code_tag = AC_KEY_FUNCTION; g_ev.key_code_arg = 5; break;
+                        case 17: g_ev.key_code_tag = AC_KEY_FUNCTION; g_ev.key_code_arg = 6; break;
+                        case 18: g_ev.key_code_tag = AC_KEY_FUNCTION; g_ev.key_code_arg = 7; break;
+                        case 19: g_ev.key_code_tag = AC_KEY_FUNCTION; g_ev.key_code_arg = 8; break;
+                        case 20: g_ev.key_code_tag = AC_KEY_FUNCTION; g_ev.key_code_arg = 9; break;
+                        case 21: g_ev.key_code_tag = AC_KEY_FUNCTION; g_ev.key_code_arg = 10; break;
+                        case 23: g_ev.key_code_tag = AC_KEY_FUNCTION; g_ev.key_code_arg = 11; break;
+                        case 24: g_ev.key_code_tag = AC_KEY_FUNCTION; g_ev.key_code_arg = 12; break;
+                        default: g_ev.key_code_tag = AC_KEY_UNKNOWN; break;
+                    }
+                    break;
+                }
+                default:
+                    g_ev.key_code_tag = AC_KEY_UNKNOWN;
+                    break;
+            }
+            ac_in_consume(s, final_idx + 1);
+            return 1;
+        }
+
+        // 1b. SS3 sequence: ESC O <ch> (F1-F4, application arrows/Home/End)
+        if (b1 == 'O') {
+            if (len < 3) {
+                if (!finalize_incomplete) {
+                    return 0;
+                }
+                g_ev.kind = AC_EV_KEY;
+                g_ev.key_code_tag = AC_KEY_CHAR;
+                g_ev.key_kind = AC_KEY_PRESS;
+                g_ev.mod_flags = 4; // Alt+O
+                ac_fill_sides_from_session(s, &g_ev);
+                (void)ac_set_ev_text("O", 1);
+                ac_in_consume(s, 2);
+                return 1;
+            }
+            g_ev.kind = AC_EV_KEY;
+            g_ev.key_kind = AC_KEY_PRESS;
+            switch (buf[2]) {
+                case 'P': g_ev.key_code_tag = AC_KEY_FUNCTION; g_ev.key_code_arg = 1; break;
+                case 'Q': g_ev.key_code_tag = AC_KEY_FUNCTION; g_ev.key_code_arg = 2; break;
+                case 'R': g_ev.key_code_tag = AC_KEY_FUNCTION; g_ev.key_code_arg = 3; break;
+                case 'S': g_ev.key_code_tag = AC_KEY_FUNCTION; g_ev.key_code_arg = 4; break;
+                case 'A': g_ev.key_code_tag = AC_KEY_UP; break;
+                case 'B': g_ev.key_code_tag = AC_KEY_DOWN; break;
+                case 'C': g_ev.key_code_tag = AC_KEY_RIGHT; break;
+                case 'D': g_ev.key_code_tag = AC_KEY_LEFT; break;
+                case 'H': g_ev.key_code_tag = AC_KEY_HOME; break;
+                case 'F': g_ev.key_code_tag = AC_KEY_END; break;
+                default: g_ev.key_code_tag = AC_KEY_UNKNOWN; break;
+            }
+            ac_in_consume(s, 3);
+            return 1;
+        }
+
+        // 1c. Alt + key (ESC followed by UTF-8 char or control byte)
+        size_t ulen = ac_utf8_expected_len(b1);
+        if (1 + ulen > len) {
+            if (!finalize_incomplete) {
+                return 0;
+            }
+            ulen = len - 1;
+        }
+        g_ev.kind = AC_EV_KEY;
+        g_ev.key_kind = AC_KEY_PRESS;
+        g_ev.mod_flags = 4; // Alt
+        if (b1 == '\r' || b1 == '\n') {
+            g_ev.key_code_tag = AC_KEY_ENTER;
+        } else if (b1 == '\t') {
+            g_ev.key_code_tag = AC_KEY_TAB;
+        } else if (b1 == 0x7F || b1 == 0x08) {
+            g_ev.key_code_tag = AC_KEY_BACKSPACE;
+        } else if (b1 >= 1 && b1 <= 26) {
+            char ch = (char)('a' + (b1 - 1));
+            g_ev.mod_flags |= 2; // Ctrl+Alt
+            g_ev.key_code_tag = AC_KEY_CHAR;
+            (void)ac_set_ev_text(&ch, 1);
+        } else {
+            g_ev.key_code_tag = AC_KEY_CHAR;
+            (void)ac_set_ev_text((const char *)(buf + 1), ulen);
+        }
+        ac_fill_sides_from_session(s, &g_ev);
+        ac_in_consume(s, 1 + ulen);
+        return 1;
+    }
+
+    // 2. Single-byte control characters
+    g_ev.kind = AC_EV_KEY;
+    g_ev.key_kind = AC_KEY_PRESS;
+
+    if (b0 == 0x00) {
+        g_ev.key_code_tag = AC_KEY_NULL;
+        g_ev.mod_flags = 2; // Ctrl+Space / Ctrl+@
+        ac_fill_sides_from_session(s, &g_ev);
+        ac_in_consume(s, 1);
+        return 1;
+    }
+    if (b0 == '\r' || b0 == '\n') {
+        g_ev.key_code_tag = AC_KEY_ENTER;
+        ac_in_consume(s, 1);
+        return 1;
+    }
+    if (b0 == '\t') {
+        g_ev.key_code_tag = AC_KEY_TAB;
+        ac_in_consume(s, 1);
+        return 1;
+    }
+    if (b0 == 0x7F || b0 == 0x08) {
+        g_ev.key_code_tag = AC_KEY_BACKSPACE;
+        ac_in_consume(s, 1);
+        return 1;
+    }
+    if (b0 >= 1 && b0 <= 26) {
+        char ch = (char)('a' + (b0 - 1));
+        g_ev.key_code_tag = AC_KEY_CHAR;
+        g_ev.mod_flags = 2; // Ctrl
+        ac_fill_sides_from_session(s, &g_ev);
+        (void)ac_set_ev_text(&ch, 1);
+        ac_in_consume(s, 1);
+        return 1;
+    }
+
+    // 3. Ordinary UTF-8 character
+    size_t ulen = ac_utf8_expected_len(b0);
+    if (ulen > len) {
+        if (!finalize_incomplete) {
+            return 0;
+        }
+        ulen = len;
+    }
+    g_ev.key_code_tag = AC_KEY_CHAR;
+    (void)ac_set_ev_text((const char *)buf, ulen);
+    ac_in_consume(s, ulen);
+    return 1;
+}
+
+#ifdef _WIN32
+static void ac_win32_fill_modifiers(AcSession *s, DWORD state, AcEventData *ev) {
+    int32_t shift_down = (state & SHIFT_PRESSED) != 0;
+    int32_t lctrl = (state & LEFT_CTRL_PRESSED) != 0;
+    int32_t rctrl = (state & RIGHT_CTRL_PRESSED) != 0;
+    int32_t lalt = (state & LEFT_ALT_PRESSED) != 0;
+    int32_t ralt = (state & RIGHT_ALT_PRESSED) != 0;
+
+    ev->mod_flags = 0;
+    if (shift_down) ev->mod_flags |= 1;
+    if (lctrl || rctrl) ev->mod_flags |= 2;
+    if (lalt || ralt) ev->mod_flags |= 4;
+
+    ev->shift_side = ac_side_from_pair(s->left_shift_down, s->right_shift_down, shift_down);
+    ev->ctrl_side = ac_side_from_pair(lctrl, rctrl, lctrl || rctrl);
+    ev->alt_side = ac_side_from_pair(lalt, ralt, lalt || ralt);
+    ev->meta_side = AC_SIDE_UNPRESSED;
+}
+
+static int32_t ac_win32_poll_event(AcSession *s, int64_t timeout_ms) {
+    int64_t start_ms = ac_monotonic_ms();
+    for (;;) {
+        DWORD wait_ms = INFINITE;
+        if (timeout_ms >= 0) {
+            int64_t elapsed = ac_monotonic_ms() - start_ms;
+            int64_t rem = timeout_ms - elapsed;
+            if (rem <= 0) {
+                wait_ms = 0;
+            } else {
+                wait_ms = (DWORD)rem;
+            }
+        }
+        DWORD wrc = WaitForSingleObject(s->h_in, wait_ms);
+        if (wrc == WAIT_TIMEOUT) {
+            return 0;
+        }
+        if (wrc != WAIT_OBJECT_0) {
+            ac_set_error(AC_ERR_IO, "WaitForSingleObject failed on console stdin");
+            return -AC_ERR_IO;
+        }
+        INPUT_RECORD rec;
+        DWORD count = 0;
+        if (!ReadConsoleInputW(s->h_in, &rec, 1, &count) || count == 0) {
+            ac_set_error(AC_ERR_IO, "ReadConsoleInputW failed");
+            return -AC_ERR_IO;
+        }
+
+        ac_reset_ev();
+        if (rec.EventType == WINDOW_BUFFER_SIZE_EVENT) {
+            int32_t cols = 0, rows = 0;
+            if (ac_query_size((int64_t)(s - g_sessions) + 1, &cols, &rows) != 0) {
+                cols = rec.Event.WindowBufferSizeEvent.dwSize.X;
+                rows = rec.Event.WindowBufferSizeEvent.dwSize.Y;
+            }
+            g_ev.kind = AC_EV_RESIZE;
+            g_ev.col = cols;
+            g_ev.row = rows;
+            return 1;
+        }
+        if (rec.EventType == FOCUS_EVENT) {
+            g_ev.kind = rec.Event.FocusEvent.bSetFocus ? AC_EV_FOCUS_GAINED : AC_EV_FOCUS_LOST;
+            return 1;
+        }
+        if (rec.EventType == MOUSE_EVENT) {
+            MOUSE_EVENT_RECORD me = rec.Event.MouseEvent;
+            g_ev.kind = AC_EV_MOUSE;
+            g_ev.col = me.dwMousePosition.X >= 0 ? (int32_t)me.dwMousePosition.X : 0;
+            g_ev.row = me.dwMousePosition.Y >= 0 ? (int32_t)me.dwMousePosition.Y : 0;
+            g_ev.click_count = 1;
+            ac_win32_fill_modifiers(s, me.dwControlKeyState, &g_ev);
+
+            if (me.dwEventFlags == MOUSE_WHEELED) {
+                int16_t delta = (int16_t)HIWORD(me.dwButtonState);
+                g_ev.mouse_kind = delta >= 0 ? AC_MOUSE_SCROLL_UP : AC_MOUSE_SCROLL_DOWN;
+                return 1;
+            }
+            if (me.dwEventFlags == MOUSE_HWHEELED) {
+                int16_t delta = (int16_t)HIWORD(me.dwButtonState);
+                g_ev.mouse_kind = delta >= 0 ? AC_MOUSE_SCROLL_RIGHT : AC_MOUSE_SCROLL_LEFT;
+                return 1;
+            }
+            if (me.dwEventFlags == MOUSE_MOVED) {
+                if (me.dwButtonState != 0) {
+                    g_ev.mouse_kind = AC_MOUSE_DRAG;
+                    if (me.dwButtonState & FROM_LEFT_1ST_BUTTON_PRESSED) g_ev.mouse_button = AC_BTN_LEFT;
+                    else if (me.dwButtonState & RIGHTMOST_BUTTON_PRESSED) g_ev.mouse_button = AC_BTN_RIGHT;
+                    else g_ev.mouse_button = AC_BTN_MIDDLE;
+                } else {
+                    g_ev.mouse_kind = AC_MOUSE_MOVE;
+                }
+                return 1;
+            }
+
+            DWORD prev = s->last_mouse_buttons;
+            DWORD cur = me.dwButtonState;
+            s->last_mouse_buttons = cur;
+            DWORD changed = prev ^ cur;
+            int32_t btn = AC_BTN_LEFT;
+            if (changed & FROM_LEFT_1ST_BUTTON_PRESSED) btn = AC_BTN_LEFT;
+            else if (changed & RIGHTMOST_BUTTON_PRESSED) btn = AC_BTN_RIGHT;
+            else if (changed & FROM_LEFT_2ND_BUTTON_PRESSED) btn = AC_BTN_MIDDLE;
+            else if (changed & FROM_LEFT_3RD_BUTTON_PRESSED) btn = AC_BTN_BACK;
+            else if (changed & FROM_LEFT_4TH_BUTTON_PRESSED) btn = AC_BTN_FORWARD;
+            else if (me.dwEventFlags == DOUBLE_CLICK) btn = AC_BTN_LEFT;
+
+            if (me.dwEventFlags == DOUBLE_CLICK || (cur & changed)) {
+                g_ev.mouse_kind = AC_MOUSE_DOWN;
+                g_ev.mouse_button = btn;
+                g_ev.click_count = (me.dwEventFlags == DOUBLE_CLICK) ? 2 : ac_record_click(s, btn, g_ev.col, g_ev.row);
+            } else {
+                g_ev.mouse_kind = AC_MOUSE_UP;
+                g_ev.mouse_button = btn;
+            }
+            return 1;
+        }
+        if (rec.EventType == KEY_EVENT) {
+            KEY_EVENT_RECORD ke = rec.Event.KeyEvent;
+            int32_t is_down = ke.bKeyDown ? 1 : 0;
+            WORD vk = ke.wVirtualKeyCode;
+            WORD sc = ke.wVirtualScanCode;
+            DWORD state = ke.dwControlKeyState;
+
+            if (vk == VK_SHIFT) {
+                int32_t is_right = (sc == 0x36);
+                if (is_right) s->right_shift_down = is_down;
+                else s->left_shift_down = is_down;
+                if (!s->enhanced_keyboard) {
+                    if (timeout_ms == 0) return 0;
+                    continue;
+                }
+                g_ev.kind = AC_EV_KEY;
+                g_ev.key_kind = is_down ? AC_KEY_PRESS : AC_KEY_RELEASE;
+                g_ev.key_code_tag = AC_KEY_MODIFIER;
+                g_ev.key_code_arg = is_right ? AC_MODKEY_RIGHT_SHIFT : AC_MODKEY_LEFT_SHIFT;
+                ac_win32_fill_modifiers(s, state, &g_ev);
+                return 1;
+            }
+            if (vk == VK_CONTROL || vk == VK_MENU || vk == VK_LWIN || vk == VK_RWIN) {
+                if (!s->enhanced_keyboard) {
+                    if (timeout_ms == 0) return 0;
+                    continue;
+                }
+                int32_t enhanced = (state & ENHANCED_KEY) != 0;
+                g_ev.kind = AC_EV_KEY;
+                g_ev.key_kind = is_down ? AC_KEY_PRESS : AC_KEY_RELEASE;
+                g_ev.key_code_tag = AC_KEY_MODIFIER;
+                if (vk == VK_CONTROL) g_ev.key_code_arg = enhanced ? AC_MODKEY_RIGHT_CTRL : AC_MODKEY_LEFT_CTRL;
+                else if (vk == VK_MENU) g_ev.key_code_arg = enhanced ? AC_MODKEY_RIGHT_ALT : AC_MODKEY_LEFT_ALT;
+                else if (vk == VK_LWIN) g_ev.key_code_arg = AC_MODKEY_LEFT_META;
+                else g_ev.key_code_arg = AC_MODKEY_RIGHT_META;
+                ac_win32_fill_modifiers(s, state, &g_ev);
+                return 1;
+            }
+
+            if (!is_down && !s->enhanced_keyboard) {
+                if (timeout_ms == 0) return 0;
+                continue;
+            }
+
+            g_ev.kind = AC_EV_KEY;
+            g_ev.key_kind = is_down ? (ke.wRepeatCount > 1 ? AC_KEY_REPEAT : AC_KEY_PRESS) : AC_KEY_RELEASE;
+            ac_win32_fill_modifiers(s, state, &g_ev);
+
+            uint16_t u16 = (uint16_t)ke.uChar.UnicodeChar;
+            if (u16 >= 0xD800 && u16 <= 0xDBFF) {
+                s->pending_high_surrogate = u16;
+                if (timeout_ms == 0) return 0;
+                continue;
+            }
+
+            switch (vk) {
+                case VK_RETURN: g_ev.key_code_tag = AC_KEY_ENTER; break;
+                case VK_TAB: g_ev.key_code_tag = (g_ev.mod_flags & 1) ? AC_KEY_BACKTAB : AC_KEY_TAB; break;
+                case VK_ESCAPE: g_ev.key_code_tag = AC_KEY_ESC; break;
+                case VK_BACK: g_ev.key_code_tag = AC_KEY_BACKSPACE; break;
+                case VK_DELETE: g_ev.key_code_tag = AC_KEY_DELETE; break;
+                case VK_INSERT: g_ev.key_code_tag = AC_KEY_INSERT; break;
+                case VK_HOME: g_ev.key_code_tag = AC_KEY_HOME; break;
+                case VK_END: g_ev.key_code_tag = AC_KEY_END; break;
+                case VK_PRIOR: g_ev.key_code_tag = AC_KEY_PAGE_UP; break;
+                case VK_NEXT: g_ev.key_code_tag = AC_KEY_PAGE_DOWN; break;
+                case VK_UP: g_ev.key_code_tag = AC_KEY_UP; break;
+                case VK_DOWN: g_ev.key_code_tag = AC_KEY_DOWN; break;
+                case VK_LEFT: g_ev.key_code_tag = AC_KEY_LEFT; break;
+                case VK_RIGHT: g_ev.key_code_tag = AC_KEY_RIGHT; break;
+                case VK_CAPITAL: g_ev.key_code_tag = AC_KEY_CAPS_LOCK; break;
+                case VK_NUMLOCK: g_ev.key_code_tag = AC_KEY_NUM_LOCK; break;
+                case VK_SCROLL: g_ev.key_code_tag = AC_KEY_SCROLL_LOCK; break;
+                case VK_SNAPSHOT: g_ev.key_code_tag = AC_KEY_PRINT_SCREEN; break;
+                case VK_PAUSE: g_ev.key_code_tag = AC_KEY_PAUSE; break;
+                case VK_APPS: g_ev.key_code_tag = AC_KEY_MENU; break;
+                default: {
+                    if (vk >= VK_F1 && vk <= VK_F12) {
+                        g_ev.key_code_tag = AC_KEY_FUNCTION;
+                        g_ev.key_code_arg = (int32_t)(vk - VK_F1 + 1);
+                    } else if (u16 != 0) {
+                        uint32_t cp = u16;
+                        if (u16 >= 0xDC00 && u16 <= 0xDFFF && s->pending_high_surrogate != 0) {
+                            cp = 0x10000 + (((uint32_t)(s->pending_high_surrogate - 0xD800) << 10) |
+                                            (uint32_t)(u16 - 0xDC00));
+                            s->pending_high_surrogate = 0;
+                        } else {
+                            s->pending_high_surrogate = 0;
+                        }
+                        if (cp >= 1 && cp <= 26 && (g_ev.mod_flags & 2)) {
+                            cp = (uint32_t)('a' + (cp - 1));
+                        }
+                        char utf8[4];
+                        size_t ulen = ac_encode_utf8(cp, utf8);
+                        g_ev.key_code_tag = AC_KEY_CHAR;
+                        (void)ac_set_ev_text(utf8, ulen);
+                    } else {
+                        g_ev.key_code_tag = AC_KEY_UNKNOWN;
+                    }
+                    break;
+                }
+            }
+            return 1;
+        }
+        if (timeout_ms == 0) {
+            return 0;
+        }
+    }
+}
+#endif
+
+AC_EXPORT int32_t ac_feed_input_str(int64_t handle, const char *data, int64_t len) {
+    ac_clear_error();
+    if (len < 0) {
+        ac_set_error(AC_ERR_INVALID_ARGUMENT, "negative input length");
+        return -AC_ERR_INVALID_ARGUMENT;
+    }
+    if (len == 0) {
+        return 0;
+    }
+    if (data == NULL) {
+        ac_set_error(AC_ERR_INVALID_ARGUMENT, "null input pointer");
+        return -AC_ERR_INVALID_ARGUMENT;
+    }
+    AcSession *s = ac_get_session(handle);
+    if (s == NULL) {
+        return -AC_ERR_INVALID_ARGUMENT;
+    }
+    return ac_in_append(s, (const uint8_t *)data, (size_t)len);
+}
+
+AC_EXPORT int32_t ac_poll_event(int64_t handle, int64_t timeout_ms) {
+    ac_clear_error();
+    AcSession *s = ac_get_session(handle);
+    if (s == NULL) {
+        return -AC_ERR_INVALID_ARGUMENT;
+    }
+
+    // 1. First drain any already-buffered ANSI/VT input bytes (also handles ac_feed_input_str).
+    if (s->in_len > 0) {
+        if (ac_parse_next_from_buf(s, 0) == 1) {
+            return 1;
+        }
+    }
+
+#ifdef _WIN32
+    if (s->in_len > 0) {
+        return ac_parse_next_from_buf(s, 1);
+    }
+    return ac_win32_poll_event(s, timeout_ms);
+#else
+    ac_ensure_sigwinch_pipe();
+    int64_t start_ms = ac_monotonic_ms();
+
+    for (;;) {
+        // Check SIGWINCH first
+        if (g_sigwinch_pipe[0] >= 0) {
+            uint8_t drain[32];
+            ssize_t sn = read(g_sigwinch_pipe[0], drain, sizeof(drain));
+            if (sn > 0) {
+                int32_t cols = 0, rows = 0;
+                if (ac_query_size(handle, &cols, &rows) == 0) {
+                    ac_reset_ev();
+                    g_ev.kind = AC_EV_RESIZE;
+                    g_ev.col = cols;
+                    g_ev.row = rows;
+                    return 1;
+                }
+            }
+        }
+
+        int wait_ms = -1;
+        if (s->in_len > 0) {
+            // Short escape disambiguation window (25ms) when a partial sequence is buffered
+            wait_ms = 25;
+            if (timeout_ms >= 0) {
+                int64_t rem = timeout_ms - (ac_monotonic_ms() - start_ms);
+                if (rem <= 0) {
+                    return ac_parse_next_from_buf(s, 1);
+                }
+                if (rem < wait_ms) wait_ms = (int)rem;
+            }
+        } else if (timeout_ms >= 0) {
+            int64_t rem = timeout_ms - (ac_monotonic_ms() - start_ms);
+            if (rem <= 0) {
+                wait_ms = 0;
+            } else {
+                wait_ms = rem > 60000 ? 60000 : (int)rem;
+            }
+        }
+
+        struct pollfd pfds[2];
+        nfds_t nfds = 1;
+        pfds[0].fd = s->stdin_fd;
+        pfds[0].events = POLLIN;
+        pfds[0].revents = 0;
+        if (g_sigwinch_pipe[0] >= 0) {
+            pfds[1].fd = g_sigwinch_pipe[0];
+            pfds[1].events = POLLIN;
+            pfds[1].revents = 0;
+            nfds = 2;
+        }
+
+        int prc = poll(pfds, nfds, wait_ms);
+        if (prc < 0) {
+            if (errno == EINTR) {
+                continue;
+            }
+            ac_set_error(AC_ERR_IO, strerror(errno));
+            return -AC_ERR_IO;
+        }
+        if (prc == 0) {
+            if (s->in_len > 0) {
+                return ac_parse_next_from_buf(s, 1);
+            }
+            if (timeout_ms >= 0 && (ac_monotonic_ms() - start_ms) >= timeout_ms) {
+                return 0;
+            }
+            if (timeout_ms == 0) {
+                return 0;
+            }
+            continue;
+        }
+
+        if (nfds == 2 && (pfds[1].revents & POLLIN)) {
+            uint8_t drain[32];
+            while (read(g_sigwinch_pipe[0], drain, sizeof(drain)) > 0) {
+            }
+            int32_t cols = 0, rows = 0;
+            if (ac_query_size(handle, &cols, &rows) == 0) {
+                ac_reset_ev();
+                g_ev.kind = AC_EV_RESIZE;
+                g_ev.col = cols;
+                g_ev.row = rows;
+                return 1;
+            }
+        }
+
+        if (pfds[0].revents & (POLLIN | POLLHUP | POLLERR)) {
+            uint8_t chunk[256];
+            ssize_t n = read(s->stdin_fd, chunk, sizeof(chunk));
+            if (n < 0) {
+                if (errno == EINTR) {
+                    continue;
+                }
+                ac_set_error(AC_ERR_IO, strerror(errno));
+                return -AC_ERR_IO;
+            }
+            if (n == 0) {
+                if (s->in_len > 0) {
+                    return ac_parse_next_from_buf(s, 1);
+                }
+                ac_set_error(AC_ERR_IO, "unexpected EOF on terminal stdin");
+                return -AC_ERR_IO;
+            }
+            if (ac_in_append(s, chunk, (size_t)n) != 0) {
+                return -AC_ERR_IO;
+            }
+            if (ac_parse_next_from_buf(s, 0) == 1) {
+                return 1;
+            }
+        }
+    }
+#endif
+}
+
+AC_EXPORT int32_t ac_ev_kind(void) { return g_ev.kind; }
+AC_EXPORT int32_t ac_ev_key_code_tag(void) { return g_ev.key_code_tag; }
+AC_EXPORT int32_t ac_ev_key_code_arg(void) { return g_ev.key_code_arg; }
+AC_EXPORT int32_t ac_ev_key_kind(void) { return g_ev.key_kind; }
+AC_EXPORT int32_t ac_ev_mod_flags(void) { return g_ev.mod_flags; }
+AC_EXPORT int32_t ac_ev_shift_side(void) { return g_ev.shift_side; }
+AC_EXPORT int32_t ac_ev_ctrl_side(void) { return g_ev.ctrl_side; }
+AC_EXPORT int32_t ac_ev_alt_side(void) { return g_ev.alt_side; }
+AC_EXPORT int32_t ac_ev_meta_side(void) { return g_ev.meta_side; }
+AC_EXPORT int32_t ac_ev_mouse_kind(void) { return g_ev.mouse_kind; }
+AC_EXPORT int32_t ac_ev_mouse_button(void) { return g_ev.mouse_button; }
+AC_EXPORT int32_t ac_ev_col(void) { return g_ev.col; }
+AC_EXPORT int32_t ac_ev_row(void) { return g_ev.row; }
+AC_EXPORT int32_t ac_ev_click_count(void) { return g_ev.click_count; }
+AC_EXPORT const char *ac_ev_text(void) { return g_ev_text != NULL ? g_ev_text : ""; }
+
+// ---------- Phase 2: Base64 & Clipboard ----------
+
+static const char AC_B64_TABLE[65] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+AC_EXPORT int32_t ac_base64_encode(const char *data, int64_t len) {
+    ac_clear_error();
+    if (len < 0) {
+        ac_set_error(AC_ERR_INVALID_ARGUMENT, "negative base64 input length");
+        return -AC_ERR_INVALID_ARGUMENT;
+    }
+    size_t ulen = (size_t)len;
+    size_t out_len = ((ulen + 2) / 3) * 4;
+    if (ac_ensure_buf(&g_clip_buf, &g_clip_cap, out_len + 1) != 0) {
+        return -AC_ERR_IO;
+    }
+    const uint8_t *in = (const uint8_t *)data;
+    size_t j = 0;
+    for (size_t i = 0; i < ulen; i += 3) {
+        uint32_t v0 = in[i];
+        uint32_t v1 = (i + 1 < ulen) ? in[i + 1] : 0;
+        uint32_t v2 = (i + 2 < ulen) ? in[i + 2] : 0;
+        uint32_t triple = (v0 << 16) | (v1 << 8) | v2;
+        g_clip_buf[j++] = AC_B64_TABLE[(triple >> 18) & 0x3F];
+        g_clip_buf[j++] = AC_B64_TABLE[(triple >> 12) & 0x3F];
+        g_clip_buf[j++] = (i + 1 < ulen) ? AC_B64_TABLE[(triple >> 6) & 0x3F] : '=';
+        g_clip_buf[j++] = (i + 2 < ulen) ? AC_B64_TABLE[triple & 0x3F] : '=';
+    }
+    g_clip_buf[j] = '\0';
+    return 0;
+}
+
+static int32_t ac_b64_val(uint8_t c) {
+    if (c >= 'A' && c <= 'Z') return (int32_t)(c - 'A');
+    if (c >= 'a' && c <= 'z') return (int32_t)(c - 'a' + 26);
+    if (c >= '0' && c <= '9') return (int32_t)(c - '0' + 52);
+    if (c == '+') return 62;
+    if (c == '/') return 63;
+    return -1;
+}
+
+AC_EXPORT int32_t ac_base64_decode(const char *b64, int64_t len) {
+    ac_clear_error();
+    if (len < 0) {
+        ac_set_error(AC_ERR_INVALID_ARGUMENT, "negative base64 length");
+        return -AC_ERR_INVALID_ARGUMENT;
+    }
+    size_t ulen = (size_t)len;
+    if (ac_ensure_buf(&g_clip_buf, &g_clip_cap, (ulen / 4) * 3 + 4) != 0) {
+        return -AC_ERR_IO;
+    }
+    uint32_t buf = 0;
+    int bits = 0;
+    size_t out_len = 0;
+    for (size_t i = 0; i < ulen; i++) {
+        uint8_t c = (uint8_t)b64[i];
+        if (c == ' ' || c == '\r' || c == '\n' || c == '\t') {
+            continue;
+        }
+        if (c == '=') {
+            break;
+        }
+        int32_t v = ac_b64_val(c);
+        if (v < 0) {
+            ac_set_error(AC_ERR_INVALID_ENCODING, "invalid base64 character");
+            return -AC_ERR_INVALID_ENCODING;
+        }
+        buf = (buf << 6) | (uint32_t)v;
+        bits += 6;
+        if (bits >= 8) {
+            bits -= 8;
+            g_clip_buf[out_len++] = (char)((buf >> bits) & 0xFF);
+        }
+    }
+    g_clip_buf[out_len] = '\0';
+    return 0;
+}
+
+#ifndef _WIN32
+static int32_t ac_has_cmd_in_path(const char *cmd) {
+    const char *path_env = getenv("PATH");
+    if (path_env == NULL) return 0;
+    size_t cmd_len = strlen(cmd);
+    const char *p = path_env;
+    while (*p != '\0') {
+        const char *colon = strchr(p, ':');
+        size_t dir_len = colon != NULL ? (size_t)(colon - p) : strlen(p);
+        if (dir_len > 0 && dir_len + 1 + cmd_len + 1 < 1024) {
+            char full[1024];
+            memcpy(full, p, dir_len);
+            full[dir_len] = '/';
+            memcpy(full + dir_len + 1, cmd, cmd_len + 1);
+            if (access(full, X_OK) == 0) {
+                return 1;
+            }
+        }
+        if (colon == NULL) break;
+        p = colon + 1;
+    }
+    return 0;
+}
+
+static int32_t ac_run_clip_write_cmd(char *const argv[], const char *data, size_t len) {
+    int pipefd[2];
+    if (pipe(pipefd) != 0) {
+        ac_set_error(AC_ERR_IO, strerror(errno));
+        return -AC_ERR_IO;
+    }
+    pid_t pid = fork();
+    if (pid < 0) {
+        close(pipefd[0]);
+        close(pipefd[1]);
+        ac_set_error(AC_ERR_IO, strerror(errno));
+        return -AC_ERR_IO;
+    }
+    if (pid == 0) {
+        (void)dup2(pipefd[0], STDIN_FILENO);
+        close(pipefd[0]);
+        close(pipefd[1]);
+        int devnull = open("/dev/null", O_RDWR);
+        if (devnull >= 0) {
+            (void)dup2(devnull, STDOUT_FILENO);
+            (void)dup2(devnull, STDERR_FILENO);
+            if (devnull > 2) close(devnull);
+        }
+        execvp(argv[0], argv);
+        _exit(127);
+    }
+    close(pipefd[0]);
+    size_t written = 0;
+    while (written < len) {
+        ssize_t n = write(pipefd[1], data + written, len - written);
+        if (n < 0) {
+            if (errno == EINTR) continue;
+            break;
+        }
+        written += (size_t)n;
+    }
+    close(pipefd[1]);
+
+    int status = 0;
+    while (waitpid(pid, &status, 0) < 0) {
+        if (errno != EINTR) break;
+    }
+    if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) {
+        ac_set_error(AC_ERR_CLIPBOARD_UNAVAILABLE, "clipboard write command failed");
+        return -AC_ERR_CLIPBOARD_UNAVAILABLE;
+    }
+    return 0;
+}
+
+static int32_t ac_run_clip_read_cmd(char *const argv[]) {
+    int pipefd[2];
+    if (pipe(pipefd) != 0) {
+        ac_set_error(AC_ERR_IO, strerror(errno));
+        return -AC_ERR_IO;
+    }
+    pid_t pid = fork();
+    if (pid < 0) {
+        close(pipefd[0]);
+        close(pipefd[1]);
+        ac_set_error(AC_ERR_IO, strerror(errno));
+        return -AC_ERR_IO;
+    }
+    if (pid == 0) {
+        (void)dup2(pipefd[1], STDOUT_FILENO);
+        close(pipefd[0]);
+        close(pipefd[1]);
+        int devnull = open("/dev/null", O_RDWR);
+        if (devnull >= 0) {
+            (void)dup2(devnull, STDIN_FILENO);
+            (void)dup2(devnull, STDERR_FILENO);
+            if (devnull > 2) close(devnull);
+        }
+        execvp(argv[0], argv);
+        _exit(127);
+    }
+    close(pipefd[1]);
+
+    size_t total = 0;
+    if (ac_ensure_buf(&g_clip_buf, &g_clip_cap, 256) != 0) {
+        close(pipefd[0]);
+        (void)waitpid(pid, NULL, 0);
+        return -AC_ERR_IO;
+    }
+    for (;;) {
+        if (ac_ensure_buf(&g_clip_buf, &g_clip_cap, total + 1024) != 0) {
+            close(pipefd[0]);
+            (void)waitpid(pid, NULL, 0);
+            return -AC_ERR_IO;
+        }
+        ssize_t n = read(pipefd[0], g_clip_buf + total, 1023);
+        if (n < 0) {
+            if (errno == EINTR) continue;
+            close(pipefd[0]);
+            (void)waitpid(pid, NULL, 0);
+            ac_set_error(AC_ERR_IO, strerror(errno));
+            return -AC_ERR_IO;
+        }
+        if (n == 0) break;
+        total += (size_t)n;
+    }
+    close(pipefd[0]);
+    g_clip_buf[total] = '\0';
+
+    int status = 0;
+    while (waitpid(pid, &status, 0) < 0) {
+        if (errno != EINTR) break;
+    }
+    if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) {
+        ac_set_error(AC_ERR_CLIPBOARD_UNAVAILABLE, "clipboard read command failed");
+        return -AC_ERR_CLIPBOARD_UNAVAILABLE;
+    }
+    return 0;
+}
+#endif
+
+AC_EXPORT int32_t ac_clipboard_backend(void) {
+#ifdef _WIN32
+    return AC_CLIP_WIN32;
+#else
+    const char *wl = getenv("WAYLAND_DISPLAY");
+    if (wl != NULL && wl[0] != '\0' && ac_has_cmd_in_path("wl-copy") && ac_has_cmd_in_path("wl-paste")) {
+        return AC_CLIP_WAYLAND;
+    }
+    const char *disp = getenv("DISPLAY");
+    if (disp != NULL && disp[0] != '\0' && (ac_has_cmd_in_path("xclip") || ac_has_cmd_in_path("xsel"))) {
+        return AC_CLIP_X11;
+    }
+    if (ac_detect_osc52_support()) {
+        return AC_CLIP_OSC52;
+    }
+    return AC_CLIP_UNAVAILABLE;
+#endif
+}
+
+AC_EXPORT int32_t ac_clipboard_can_read(void) {
+    int32_t b = ac_clipboard_backend();
+    return (b == AC_CLIP_WIN32 || b == AC_CLIP_WAYLAND || b == AC_CLIP_X11) ? 1 : 0;
+}
+
+AC_EXPORT int32_t ac_clipboard_can_write(void) {
+    int32_t b = ac_clipboard_backend();
+    return b != AC_CLIP_UNAVAILABLE ? 1 : 0;
+}
+
+AC_EXPORT int32_t ac_clipboard_supports_primary(void) {
+    int32_t b = ac_clipboard_backend();
+    return (b == AC_CLIP_WAYLAND || b == AC_CLIP_X11 || b == AC_CLIP_OSC52) ? 1 : 0;
+}
+
+AC_EXPORT int32_t ac_clipboard_get(int32_t target) {
+    ac_clear_error();
+#ifdef _WIN32
+    (void)target;
+    if (!OpenClipboard(NULL)) {
+        ac_set_error(AC_ERR_CLIPBOARD_UNAVAILABLE, "OpenClipboard failed");
+        return -AC_ERR_CLIPBOARD_UNAVAILABLE;
+    }
+    HANDLE hdata = GetClipboardData(CF_UNICODETEXT);
+    if (hdata == NULL) {
+        CloseClipboard();
+        (void)ac_set_clip_text("", 0);
+        return 0;
+    }
+    const wchar_t *wstr = (const wchar_t *)GlobalLock(hdata);
+    if (wstr == NULL) {
+        CloseClipboard();
+        ac_set_error(AC_ERR_CLIPBOARD_UNAVAILABLE, "GlobalLock failed on clipboard data");
+        return -AC_ERR_CLIPBOARD_UNAVAILABLE;
+    }
+    int needed = WideCharToMultiByte(CP_UTF8, 0, wstr, -1, NULL, 0, NULL, NULL);
+    if (needed <= 0) {
+        GlobalUnlock(hdata);
+        CloseClipboard();
+        ac_set_error(AC_ERR_INVALID_ENCODING, "UTF-16 to UTF-8 conversion failed");
+        return -AC_ERR_INVALID_ENCODING;
+    }
+    if (ac_ensure_buf(&g_clip_buf, &g_clip_cap, (size_t)needed) != 0) {
+        GlobalUnlock(hdata);
+        CloseClipboard();
+        return -AC_ERR_IO;
+    }
+    WideCharToMultiByte(CP_UTF8, 0, wstr, -1, g_clip_buf, needed, NULL, NULL);
+    GlobalUnlock(hdata);
+    CloseClipboard();
+    return 0;
+#else
+    int32_t backend = ac_clipboard_backend();
+    if (backend == AC_CLIP_WAYLAND) {
+        if (target == 1) {
+            char *argv[] = { (char *)"wl-paste", (char *)"--no-newline", (char *)"--primary", NULL };
+            return ac_run_clip_read_cmd(argv);
+        } else {
+            char *argv[] = { (char *)"wl-paste", (char *)"--no-newline", NULL };
+            return ac_run_clip_read_cmd(argv);
+        }
+    }
+    if (backend == AC_CLIP_X11) {
+        if (ac_has_cmd_in_path("xclip")) {
+            char *sel = target == 1 ? (char *)"primary" : (char *)"clipboard";
+            char *argv[] = { (char *)"xclip", (char *)"-out", (char *)"-selection", sel, NULL };
+            return ac_run_clip_read_cmd(argv);
+        }
+        char *sel = target == 1 ? (char *)"--primary" : (char *)"--clipboard";
+        char *argv[] = { (char *)"xsel", (char *)"--output", sel, NULL };
+        return ac_run_clip_read_cmd(argv);
+    }
+    ac_set_error(AC_ERR_CLIPBOARD_UNAVAILABLE, "no readable system clipboard backend available");
+    return -AC_ERR_CLIPBOARD_UNAVAILABLE;
+#endif
+}
+
+AC_EXPORT int32_t ac_clipboard_set(const char *text, int64_t len, int32_t target) {
+    ac_clear_error();
+    if (len < 0) {
+        ac_set_error(AC_ERR_INVALID_ARGUMENT, "negative clipboard text length");
+        return -AC_ERR_INVALID_ARGUMENT;
+    }
+    const char *safe_text = (text != NULL) ? text : "";
+#ifdef _WIN32
+    (void)target;
+    int wchars = MultiByteToWideChar(CP_UTF8, 0, safe_text, (int)len, NULL, 0);
+    if (wchars < 0) {
+        ac_set_error(AC_ERR_INVALID_ENCODING, "UTF-8 to UTF-16 conversion failed");
+        return -AC_ERR_INVALID_ENCODING;
+    }
+    HGLOBAL hmem = GlobalAlloc(GMEM_MOVEABLE, (size_t)(wchars + 1) * sizeof(wchar_t));
+    if (hmem == NULL) {
+        ac_set_error(AC_ERR_IO, "GlobalAlloc failed for clipboard");
+        return -AC_ERR_IO;
+    }
+    wchar_t *dst = (wchar_t *)GlobalLock(hmem);
+    if (dst == NULL) {
+        GlobalFree(hmem);
+        ac_set_error(AC_ERR_IO, "GlobalLock failed for clipboard");
+        return -AC_ERR_IO;
+    }
+    if (wchars > 0) {
+        MultiByteToWideChar(CP_UTF8, 0, safe_text, (int)len, dst, wchars);
+    }
+    dst[wchars] = L'\0';
+    GlobalUnlock(hmem);
+
+    if (!OpenClipboard(NULL)) {
+        GlobalFree(hmem);
+        ac_set_error(AC_ERR_CLIPBOARD_UNAVAILABLE, "OpenClipboard failed");
+        return -AC_ERR_CLIPBOARD_UNAVAILABLE;
+    }
+    EmptyClipboard();
+    if (SetClipboardData(CF_UNICODETEXT, hmem) == NULL) {
+        CloseClipboard();
+        GlobalFree(hmem);
+        ac_set_error(AC_ERR_CLIPBOARD_UNAVAILABLE, "SetClipboardData failed");
+        return -AC_ERR_CLIPBOARD_UNAVAILABLE;
+    }
+    CloseClipboard();
+    return 0;
+#else
+    int32_t backend = ac_clipboard_backend();
+    if (backend == AC_CLIP_WAYLAND) {
+        if (target == 1) {
+            char *argv[] = { (char *)"wl-copy", (char *)"--primary", NULL };
+            return ac_run_clip_write_cmd(argv, safe_text, (size_t)len);
+        } else {
+            char *argv[] = { (char *)"wl-copy", NULL };
+            return ac_run_clip_write_cmd(argv, safe_text, (size_t)len);
+        }
+    }
+    if (backend == AC_CLIP_X11) {
+        if (ac_has_cmd_in_path("xclip")) {
+            char *sel = target == 1 ? (char *)"primary" : (char *)"clipboard";
+            char *argv[] = { (char *)"xclip", (char *)"-in", (char *)"-selection", sel, NULL };
+            return ac_run_clip_write_cmd(argv, safe_text, (size_t)len);
+        }
+        char *sel = target == 1 ? (char *)"--primary" : (char *)"--clipboard";
+        char *argv[] = { (char *)"xsel", (char *)"--input", sel, NULL };
+        return ac_run_clip_write_cmd(argv, safe_text, (size_t)len);
+    }
+    if (backend == AC_CLIP_OSC52) {
+        if (ac_base64_encode(safe_text, len) != 0) {
+            return -AC_ERR_IO;
+        }
+        char sel = target == 1 ? 'p' : 'c';
+        const char *b64 = g_clip_buf != NULL ? g_clip_buf : "";
+        size_t seq_len = strlen(b64) + 12;
+        char *seq = (char *)malloc(seq_len);
+        if (seq == NULL) {
+            ac_set_error(AC_ERR_IO, "out of memory building OSC 52 sequence");
+            return -AC_ERR_IO;
+        }
+        int n = snprintf(seq, seq_len, "\x1b]52;%c;%s\x07", sel, b64);
+        ssize_t w = write(STDOUT_FILENO, seq, (size_t)n);
+        free(seq);
+        if (w < 0) {
+            ac_set_error(AC_ERR_IO, strerror(errno));
+            return -AC_ERR_IO;
+        }
+        return 0;
+    }
+    ac_set_error(AC_ERR_CLIPBOARD_UNAVAILABLE, "no writable clipboard backend available");
+    return -AC_ERR_CLIPBOARD_UNAVAILABLE;
+#endif
+}
+
+AC_EXPORT int32_t ac_clipboard_clear(int32_t target) {
+    ac_clear_error();
+#ifdef _WIN32
+    (void)target;
+    if (!OpenClipboard(NULL)) {
+        ac_set_error(AC_ERR_CLIPBOARD_UNAVAILABLE, "OpenClipboard failed");
+        return -AC_ERR_CLIPBOARD_UNAVAILABLE;
+    }
+    EmptyClipboard();
+    CloseClipboard();
+    return 0;
+#else
+    return ac_clipboard_set("", 0, target);
+#endif
+}
+
+AC_EXPORT int32_t ac_clipboard_get_osc52(int64_t handle, int64_t timeout_ms, int32_t target) {
+    ac_clear_error();
+    AcSession *s = ac_get_session(handle);
+    if (s == NULL) {
+        return -AC_ERR_INVALID_ARGUMENT;
+    }
+#ifdef _WIN32
+    (void)timeout_ms;
+    (void)target;
+    ac_set_error(AC_ERR_UNSUPPORTED, "OSC 52 query is not supported on Windows console host; use clipboard.get_text()");
+    return -AC_ERR_UNSUPPORTED;
+#else
+    if (!isatty(s->stdin_fd) || !isatty(s->stdout_fd)) {
+        ac_set_error(AC_ERR_NOT_A_TTY, "OSC 52 query requires a TTY");
+        return -AC_ERR_NOT_A_TTY;
+    }
+
+    int32_t temp_raw = 0;
+    if (!s->raw_enabled) {
+        int32_t rc = ac_apply_mode(s, 1);
+        if (rc != 0) {
+            return rc;
+        }
+        temp_raw = 1;
+    }
+
+    char query[16];
+    char sel = target == 1 ? 'p' : 'c';
+    int qlen = snprintf(query, sizeof(query), "\x1b]52;%c;?\x07", sel);
+    if (ac_write_raw_now(s, (const uint8_t *)query, (size_t)qlen) != 0) {
+        if (temp_raw) (void)ac_apply_mode(s, 0);
+        return -AC_ERR_IO;
+    }
+
+    char *resp = NULL;
+    size_t rcap = 0;
+    size_t rlen = 0;
+    if (ac_ensure_buf(&resp, &rcap, 512) != 0) {
+        if (temp_raw) (void)ac_apply_mode(s, 0);
+        return -AC_ERR_IO;
+    }
+
+    int64_t start_ms = ac_monotonic_ms();
+    int32_t found = 0;
+    for (;;) {
+        int64_t rem = timeout_ms - (ac_monotonic_ms() - start_ms);
+        if (rem <= 0) {
+            break;
+        }
+        struct pollfd pfd;
+        pfd.fd = s->stdin_fd;
+        pfd.events = POLLIN;
+        pfd.revents = 0;
+        int prc = poll(&pfd, 1, (int)rem);
+        if (prc == 0) {
+            break;
+        }
+        if (prc < 0) {
+            if (errno == EINTR) continue;
+            free(resp);
+            if (temp_raw) (void)ac_apply_mode(s, 0);
+            ac_set_error(AC_ERR_IO, strerror(errno));
+            return -AC_ERR_IO;
+        }
+        char ch = 0;
+        ssize_t n = read(s->stdin_fd, &ch, 1);
+        if (n <= 0) break;
+        if (ac_ensure_buf(&resp, &rcap, rlen + 2) != 0) {
+            free(resp);
+            if (temp_raw) (void)ac_apply_mode(s, 0);
+            return -AC_ERR_IO;
+        }
+        resp[rlen++] = ch;
+        resp[rlen] = '\0';
+        if (ch == '\x07') {
+            found = 1;
+            break;
+        }
+        if (rlen >= 2 && resp[rlen - 2] == '\x1b' && resp[rlen - 1] == '\\') {
+            found = 1;
+            break;
+        }
+    }
+
+    if (temp_raw) {
+        (void)ac_apply_mode(s, 0);
+    }
+
+    if (!found) {
+        free(resp);
+        ac_set_error(AC_ERR_TIMED_OUT, "timed out waiting for OSC 52 clipboard response");
+        return -AC_ERR_TIMED_OUT;
+    }
+
+    const char *osc = strstr(resp, "\x1b]52;");
+    if (osc == NULL) {
+        free(resp);
+        ac_set_error(AC_ERR_INVALID_ENCODING, "malformed OSC 52 response");
+        return -AC_ERR_INVALID_ENCODING;
+    }
+    const char *semi = strchr(osc + 5, ';');
+    if (semi == NULL) {
+        free(resp);
+        ac_set_error(AC_ERR_INVALID_ENCODING, "malformed OSC 52 payload");
+        return -AC_ERR_INVALID_ENCODING;
+    }
+    const char *b64_start = semi + 1;
+    size_t b64_len = strlen(b64_start);
+    if (b64_len >= 1 && b64_start[b64_len - 1] == '\x07') {
+        b64_len -= 1;
+    } else if (b64_len >= 2 && b64_start[b64_len - 2] == '\x1b' && b64_start[b64_len - 1] == '\\') {
+        b64_len -= 2;
+    }
+
+    int32_t drc = ac_base64_decode(b64_start, (int64_t)b64_len);
+    free(resp);
+    return drc;
+#endif
+}
+
+AC_EXPORT const char *ac_clipboard_result_str(void) {
+    return g_clip_buf != NULL ? g_clip_buf : "";
 }
 
 AC_EXPORT int32_t ac_last_error_kind(void) {
