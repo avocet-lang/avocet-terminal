@@ -1,0 +1,798 @@
+// Interactive showcase for avocet-console Phase 1-3 features.
+use avocet_console.clipboard as clipboard
+use avocet_console.cursor as cursor
+use avocet_console.error as error
+use avocet_console.event as event
+use avocet_console.geometry as geometry
+use avocet_console.style as style
+use avocet_console.terminal as terminal
+use avocet_console.tui.buffer as buffer
+use avocet_console.tui.layout as layout
+
+struct ShowcaseState {
+    active_tab: i64 = 0
+    frame_count: i64 = 0
+    last_diff_cells: i64 = 0
+    enhanced_keyboard: bool = false
+    cursor_shape_idx: i64 = 0
+    focus_active: bool = true
+    event_log: [str] = []
+    mouse_col: i64 = 0
+    mouse_row: i64 = 0
+    paint_points: [(i64, i64, i64)] = []
+    brush_color: i64 = 0
+    clipboard_status: str = "Press y/p (system) or o/r (OSC 52)"
+    clipboard_value: str = ""
+    last_paste: str = ""
+}
+
+// ---------- Formatting helpers ----------
+fn platform_name(p: terminal.Platform) -> str {
+    match p {
+        terminal.Platform.Linux => return "Linux"
+        terminal.Platform.Windows => return "Windows"
+        terminal.Platform.Unknown => return "Unknown"
+    }
+}
+
+fn color_support_name(c: terminal.ColorSupport) -> str {
+    match c {
+        terminal.ColorSupport.TrueColor => return "TrueColor"
+        terminal.ColorSupport.Ansi256 => return "256-Color"
+        terminal.ColorSupport.Ansi16 => return "16-Color"
+        terminal.ColorSupport.Unsupported => return "None"
+    }
+}
+
+fn clipboard_backend_name(b: clipboard.ClipboardBackend) -> str {
+    match b {
+        clipboard.ClipboardBackend.Win32 => return "Win32"
+        clipboard.ClipboardBackend.Wayland => return "Wayland"
+        clipboard.ClipboardBackend.X11 => return "X11"
+        clipboard.ClipboardBackend.Osc52 => return "OSC 52"
+        clipboard.ClipboardBackend.Unavailable => return "Unavailable"
+    }
+}
+
+fn cursor_shape_by_idx(idx: i64) -> cursor.CursorShape {
+    match idx % 4 {
+        1 => return cursor.CursorShape.Block
+        2 => return cursor.CursorShape.Underline
+        3 => return cursor.CursorShape.Bar
+        _ => return cursor.CursorShape.Default
+    }
+}
+
+fn cursor_shape_label(idx: i64) -> str {
+    match idx % 4 {
+        1 => return "Block"
+        2 => return "Underline"
+        3 => return "Bar"
+        _ => return "Default"
+    }
+}
+
+fn brush_rgb(idx: i64) -> style.Color {
+    match idx % 6 {
+        0 => return style.Color.Rgb(80, 220, 160)
+        1 => return style.Color.Rgb(90, 175, 255)
+        2 => return style.Color.Rgb(255, 190, 80)
+        3 => return style.Color.Rgb(255, 100, 130)
+        4 => return style.Color.Rgb(190, 130, 255)
+        _ => return style.Color.Rgb(240, 240, 240)
+    }
+}
+
+fn side_tag(name: str, active: bool, side: event.ModifierSide) -> str? {
+    if not active {
+        return none
+    }
+    match side {
+        event.ModifierSide.Left => return Some("L{name}")
+        event.ModifierSide.Right => return Some("R{name}")
+        event.ModifierSide.Both => return Some("L+R{name}")
+        event.ModifierSide.Unknown => return Some(name)
+        event.ModifierSide.Unpressed => return Some(name)
+    }
+}
+
+fn format_modifiers(m: event.KeyModifiers) -> str {
+    let mut parts: [str] = []
+    match side_tag("Ctrl", m.ctrl, m.ctrl_side) {
+        Some(t) => parts.push(t)
+        none => {}
+    }
+    match side_tag("Alt", m.alt, m.alt_side) {
+        Some(t) => parts.push(t)
+        none => {}
+    }
+    match side_tag("Shift", m.shift, m.shift_side) {
+        Some(t) => parts.push(t)
+        none => {}
+    }
+    match side_tag("Meta", m.meta, m.meta_side) {
+        Some(t) => parts.push(t)
+        none => {}
+    }
+    if parts.is_empty() {
+        return ""
+    }
+    return "{parts.join("+")}+"
+}
+
+fn format_modifier_key(mk: event.ModifierKey) -> str {
+    match mk {
+        event.ModifierKey.LeftShift => return "LeftShift"
+        event.ModifierKey.RightShift => return "RightShift"
+        event.ModifierKey.LeftCtrl => return "LeftCtrl"
+        event.ModifierKey.RightCtrl => return "RightCtrl"
+        event.ModifierKey.LeftAlt => return "LeftAlt"
+        event.ModifierKey.RightAlt => return "RightAlt"
+        event.ModifierKey.LeftMeta => return "LeftMeta"
+        event.ModifierKey.RightMeta => return "RightMeta"
+    }
+}
+
+fn format_key_code(code: event.KeyCode) -> str {
+    match code {
+        event.KeyCode.Char(ch) => return "'{ch}'"
+        event.KeyCode.Modifier(mk) => return "Mod({format_modifier_key(mk)})"
+        event.KeyCode.Enter => return "Enter"
+        event.KeyCode.Tab => return "Tab"
+        event.KeyCode.BackTab => return "BackTab"
+        event.KeyCode.Esc => return "Esc"
+        event.KeyCode.Backspace => return "Backspace"
+        event.KeyCode.Delete => return "Delete"
+        event.KeyCode.Insert => return "Insert"
+        event.KeyCode.Home => return "Home"
+        event.KeyCode.End => return "End"
+        event.KeyCode.PageUp => return "PageUp"
+        event.KeyCode.PageDown => return "PageDown"
+        event.KeyCode.Up => return "Up"
+        event.KeyCode.Down => return "Down"
+        event.KeyCode.Left => return "Left"
+        event.KeyCode.Right => return "Right"
+        event.KeyCode.CapsLock => return "CapsLock"
+        event.KeyCode.NumLock => return "NumLock"
+        event.KeyCode.ScrollLock => return "ScrollLock"
+        event.KeyCode.PrintScreen => return "PrintScreen"
+        event.KeyCode.Pause => return "Pause"
+        event.KeyCode.Menu => return "Menu"
+        event.KeyCode.Function(n) => return "F{n}"
+        event.KeyCode.Null => return "Null"
+        event.KeyCode.Unknown => return "Unknown"
+    }
+}
+
+fn format_key_kind(k: event.KeyEventKind) -> str {
+    match k {
+        event.KeyEventKind.Press => return "Press"
+        event.KeyEventKind.Repeat => return "Repeat"
+        event.KeyEventKind.Release => return "Release"
+    }
+}
+
+fn format_button(b: event.MouseButton) -> str {
+    match b {
+        event.MouseButton.Left => return "Left"
+        event.MouseButton.Middle => return "Middle"
+        event.MouseButton.Right => return "Right"
+        event.MouseButton.Back => return "Back"
+        event.MouseButton.Forward => return "Forward"
+    }
+}
+
+fn format_event(ev: event.Event) -> str {
+    match ev {
+        event.Event.Key(k) => {
+            let mods = format_modifiers(k.modifiers)
+            let code = format_key_code(k.code)
+            let kind = format_key_kind(k.kind)
+            return "Key [{kind}] {mods}{code}"
+        }
+        event.Event.Mouse(m) => {
+            let mods = format_modifiers(m.modifiers)
+            let label = match m.kind {
+                event.MouseEventKind.Down(b) => "Down({format_button(b)} x{m.click_count})"
+                event.MouseEventKind.Up(b) => "Up({format_button(b)})"
+                event.MouseEventKind.Drag(b) => "Drag({format_button(b)})"
+                event.MouseEventKind.Move => "Move"
+                event.MouseEventKind.ScrollUp => "ScrollUp"
+                event.MouseEventKind.ScrollDown => "ScrollDown"
+                event.MouseEventKind.ScrollLeft => "ScrollLeft"
+                event.MouseEventKind.ScrollRight => "ScrollRight"
+            }
+            return "Mouse {mods}{label} @ ({m.position.col},{m.position.row})"
+        }
+        event.Event.Resize(sz) => return "Resize -> {sz.cols}x{sz.rows}"
+        event.Event.FocusGained => return "FocusGained"
+        event.Event.FocusLost => return "FocusLost"
+        event.Event.Paste(txt) => {
+            let clean = txt.replace("\n", "\\n")
+            let preview = buffer.truncate_to_width(clean, 28)
+            return "Paste \"{preview}\""
+        }
+    }
+}
+
+fn push_log(log: [str], entry: str) -> [str] {
+    let mut next = log
+    next.push(entry)
+    if next.len > 14 {
+        return next.slice(next.len - 14, next.len)
+    }
+    return next
+}
+
+// ---------- Drawing primitives ----------
+fn draw_box(buf: mut buffer.Buffer, area: geometry.Rect, title: str, border_style: style.Style, title_style: style.Style) {
+    if area.width < 2 or area.height < 2 {
+        return
+    }
+    let right = area.x + area.width - 1
+    let bottom = area.y + area.height - 1
+
+    let _ = buffer.set_cell(buf, area.x, area.y, buffer.Cell { symbol: "╭", style: border_style })
+    let _ = buffer.set_cell(buf, right, area.y, buffer.Cell { symbol: "╮", style: border_style })
+    let _ = buffer.set_cell(buf, area.x, bottom, buffer.Cell { symbol: "╰", style: border_style })
+    let _ = buffer.set_cell(buf, right, bottom, buffer.Cell { symbol: "╯", style: border_style })
+
+    let mut c = area.x + 1
+    while c < right {
+        let _ = buffer.set_cell(buf, c, area.y, buffer.Cell { symbol: "─", style: border_style })
+        let _ = buffer.set_cell(buf, c, bottom, buffer.Cell { symbol: "─", style: border_style })
+        c += 1
+    }
+
+    let mut r = area.y + 1
+    while r < bottom {
+        let _ = buffer.set_cell(buf, area.x, r, buffer.Cell { symbol: "│", style: border_style })
+        let _ = buffer.set_cell(buf, right, r, buffer.Cell { symbol: "│", style: border_style })
+        r += 1
+    }
+
+    if not title.is_empty() and area.width > 4 {
+        let _ = buffer.write_styled(buf, area.x + 2, area.y, " {title} ", title_style, area.width - 4)
+    }
+}
+
+// ---------- Screen sections ----------
+fn render_header(buf: mut buffer.Buffer, area: geometry.Rect, state: ShowcaseState, caps: terminal.Capabilities) {
+    let bg_bar = style.bg(style.fg(style.default_style(), style.Color.White), style.Color.Rgb(24, 30, 44))
+    buffer.fill_rect(buf, area, " ", bg_bar)
+
+    if area.height >= 1 {
+        let title_style = style.bold(style.bg(style.fg(style.default_style(), style.Color.Rgb(80, 220, 160)), style.Color.Rgb(24, 30, 44)))
+        let _ = buffer.write_styled(buf, area.x + 1, area.y, "avocet-console Showcase (Phase 1-3)", title_style, area.width - 2)
+
+        let focus_str = if state.focus_active {
+            "Focus"
+        } else {
+            "Blur"
+        }
+        let kbd_str = if state.enhanced_keyboard {
+            "Kitty:ON"
+        } else {
+            "Kitty:OFF"
+        }
+        let info = "{platform_name(caps.platform)} | {buf.area.width}x{buf.area.height} | {color_support_name(caps.color_support)} | {kbd_str} | {focus_str} | Frame #{state.frame_count} (diff:{state.last_diff_cells})"
+        let info_w = buffer.display_width(info)
+        let info_x = area.x + area.width - info_w - 1
+        if info_x > area.x + 37 {
+            let dim_info = style.bg(style.fg(style.default_style(), style.Color.Rgb(170, 185, 210)), style.Color.Rgb(24, 30, 44))
+            let _ = buffer.write_styled(buf, info_x, area.y, info, dim_info, info_w)
+        }
+    }
+
+    if area.height >= 2 {
+        let tabs = ["[1] Styles & Unicode", "[2] Input & Mouse", "[3] Clipboard", "[4] Layout & Diff"]
+        let mut x = area.x + 1
+        let mut idx = 0
+        while idx < tabs.len {
+            let label = " {tabs[idx]} "
+            let lw = buffer.display_width(label)
+            let tab_style = if idx == state.active_tab {
+                style.bold(style.bg(style.fg(style.default_style(), style.Color.Black), style.Color.Rgb(80, 220, 160)))
+            } else {
+                style.bg(style.fg(style.default_style(), style.Color.Rgb(180, 190, 210)), style.Color.Rgb(38, 46, 66))
+            }
+            if x + lw < area.x + area.width {
+                let _ = buffer.write_styled(buf, x, area.y + 1, label, tab_style, area.x + area.width - x)
+            }
+            x += lw + 1
+            idx += 1
+        }
+    }
+}
+
+fn render_tab_styles(buf: mut buffer.Buffer, area: geometry.Rect) {
+    let border_st = style.fg(style.default_style(), style.Color.Rgb(90, 130, 180))
+    let title_st = style.bold(style.fg(style.default_style(), style.Color.Rgb(130, 220, 255)))
+    let sections = layout.split_vertical([layout.Constraint.Fixed(9), layout.Constraint.Fill(1)], area, 1)
+    // Top panel: Color Palettes & Text Modifiers
+    let top_area = sections[0]
+    draw_box(buf, top_area, "Colors & Text Styles (Phase 1)", border_st, title_st)
+    let inner_top = layout.inner(top_area, geometry.padding_xy(2, 1))
+    if inner_top.width > 4 and inner_top.height >= 1 {
+        let _ = buffer.write_styled(buf, inner_top.x, inner_top.y, "ANSI 16: ", style.bold(style.default_style()), inner_top.width)
+        let ansi_colors = [style.Color.Black, style.Color.Red, style.Color.Green, style.Color.Yellow, style.Color.Blue, style.Color.Magenta, style.Color.Cyan, style.Color.White, style.Color.BrightBlack, style.Color.BrightRed, style.Color.BrightGreen, style.Color.BrightYellow, style.Color.BrightBlue, style.Color.BrightMagenta, style.Color.BrightCyan, style.Color.BrightWhite]
+        let mut x = inner_top.x + 9
+        for col in ansi_colors {
+            if x + 2 <= inner_top.x + inner_top.width {
+                let swatch = style.bg(style.default_style(), col)
+                let _ = buffer.write_styled(buf, x, inner_top.y, "  ", swatch, 2)
+                x += 2
+            }
+        }
+    }
+
+    if inner_top.height >= 3 {
+        let _ = buffer.write_styled(buf, inner_top.x, inner_top.y + 2, "TrueRGB: ", style.bold(style.default_style()), inner_top.width)
+        let bar_w = (inner_top.width - 9).min(48)
+        let mut i = 0
+        while i < bar_w {
+            let r = u8(i * 255 / bar_w.max(1))
+            let g = u8(220 - i * 140 / bar_w.max(1))
+            let b = u8(255 - i * 220 / bar_w.max(1))
+            let st = style.bg(style.default_style(), style.Color.Rgb(r, g, b))
+            let _ = buffer.write_styled(buf, inner_top.x + 9 + i, inner_top.y + 2, " ", st, 1)
+            i += 1
+        }
+    }
+
+    if inner_top.height >= 5 {
+        let y = inner_top.y + 4
+        let mut x = inner_top.x
+        let base = style.default_style()
+        x += buffer.write_styled(buf, x, y, "Bold ", style.bold(base), inner_top.x + inner_top.width - x)
+        x += buffer.write_styled(buf, x, y, "Dim ", style.dim(base), inner_top.x + inner_top.width - x)
+        x += buffer.write_styled(buf, x, y, "Italic ", style.italic(base), inner_top.x + inner_top.width - x)
+        x += buffer.write_styled(buf, x, y, "Underline ", style.underline(base), inner_top.x + inner_top.width - x)
+        x += buffer.write_styled(buf, x, y, "Reverse", style.reverse(base), inner_top.x + inner_top.width - x)
+        x += buffer.write_text(buf, x, y, " ", inner_top.x + inner_top.width - x)
+        x += buffer.write_styled(buf, x, y, "Strike", style.strikethrough(base), inner_top.x + inner_top.width - x)
+
+        match style.color_from_hex("#FF79C6") {
+            Some(hex_c) => {
+                if x + 16 < inner_top.x + inner_top.width {
+                    let _ = buffer.write_styled(buf, x + 2, y, "Hex #FF79C6", style.bold(style.fg(base, hex_c)), inner_top.x + inner_top.width - x - 2)
+                }
+            }
+            none => {}
+        }
+    }
+    // Bottom panel: Unicode Display Width & Wrapping
+    let bot_area = sections[1]
+    draw_box(buf, bot_area, "Unicode Width, Truncation & Wrapping (Phase 3)", border_st, title_st)
+    let inner_bot = layout.inner(bot_area, geometry.padding_xy(2, 1))
+    if inner_bot.width > 4 and inner_bot.height >= 2 {
+        let sample_kr = "한글 CJK 漢字 🚀 é"
+        let w_kr = buffer.display_width(sample_kr)
+        let trunc = buffer.truncate_to_width("한글테스트-Avocet-Console", 10)
+        let label_st = style.fg(style.default_style(), style.Color.Rgb(255, 210, 120))
+        let _ = buffer.write_styled(buf, inner_bot.x, inner_bot.y, "Sample: \"{sample_kr}\" -> display_width = {w_kr}", label_st, inner_bot.width)
+        if inner_bot.height >= 3 {
+            let _ = buffer.write_text(buf, inner_bot.x, inner_bot.y + 1, "truncate_to_width(\"한글테스트-Avocet-Console\", 10) -> \"{trunc}\"", inner_bot.width)
+        }
+        if inner_bot.height >= 5 {
+            let wrap_w = (inner_bot.width - 2).min(42)
+            let para = "Avocet 콘솔 라이브러리는 Linux와 Windows에서 일관된 UTF-8 전각/반각 폭 계산과 자동 줄바꿈을 지원합니다. 🚀"
+            let wrapped = buffer.wrap_text(para, wrap_w)
+            let _ = buffer.write_styled(buf, inner_bot.x, inner_bot.y + 3, "wrap_text (width={wrap_w}):", style.bold(style.fg(style.default_style(), style.Color.Cyan)), inner_bot.width)
+            let mut row = inner_bot.y + 4
+            for line in wrapped {
+                if row < inner_bot.y + inner_bot.height {
+                    let _ = buffer.write_text(buf, inner_bot.x + 2, row, line, inner_bot.width - 2)
+                    row += 1
+                }
+            }
+        }
+    }
+}
+
+fn tab2_canvas_rect(content_area: geometry.Rect) -> geometry.Rect {
+    let cols = layout.split_horizontal([layout.Constraint.Percentage(55), layout.Constraint.Fill(1)], content_area, 1)
+    return layout.inner(cols[1], geometry.padding_all(1))
+}
+
+fn render_tab_input(buf: mut buffer.Buffer, area: geometry.Rect, state: ShowcaseState) {
+    let border_st = style.fg(style.default_style(), style.Color.Rgb(90, 130, 180))
+    let title_st = style.bold(style.fg(style.default_style(), style.Color.Rgb(130, 220, 255)))
+    let cols = layout.split_horizontal([layout.Constraint.Percentage(55), layout.Constraint.Fill(1)], area, 1)
+    // Left: Event log
+    draw_box(buf, cols[0], "Live Event Log (Keys, L/R Mods, Mouse, Resize, Paste)", border_st, title_st)
+    let log_inner = layout.inner(cols[0], geometry.padding_xy(2, 1))
+    if log_inner.height >= 1 and log_inner.width > 2 {
+        let hint = "Press keys, Left/Right Ctrl·Shift·Alt, F1-F12, resize window, or paste text."
+        let _ = buffer.write_styled(buf, log_inner.x, log_inner.y, hint, style.dim(style.default_style()), log_inner.width)
+        let mut r = log_inner.y + 2
+        for entry in state.event_log {
+            if r < log_inner.y + log_inner.height {
+                let _ = buffer.write_text(buf, log_inner.x, r, entry, log_inner.width)
+                r += 1
+            }
+        }
+    }
+    // Right: Interactive mouse paint canvas
+    draw_box(buf, cols[1], "Mouse Canvas (Click/Drag, Wheel=Color, c=Clear)", border_st, title_st)
+    let canvas = layout.inner(cols[1], geometry.padding_all(1))
+    if canvas.width > 0 and canvas.height > 0 {
+        let canvas_bg = style.bg(style.default_style(), style.Color.Rgb(18, 22, 32))
+        buffer.fill_rect(buf, canvas, "·", style.fg(canvas_bg, style.Color.Rgb(55, 65, 85)))
+        for pt in state.paint_points {
+            let (rx, ry, cidx) = pt
+            let px = canvas.x + rx
+            let py = canvas.y + ry
+            if geometry.rect_contains(canvas, geometry.position(px, py)) {
+                let pst = style.bold(style.bg(style.fg(style.default_style(), brush_rgb(cidx)), style.Color.Rgb(18, 22, 32)))
+                let _ = buffer.set_cell(buf, px, py, buffer.Cell { symbol: "●", style: pst })
+            }
+        }
+        let brush_st = style.bold(style.fg(style.default_style(), brush_rgb(state.brush_color)))
+        let _ = buffer.write_styled(buf, canvas.x + 1, canvas.y, "Brush ●  Mouse ({state.mouse_col},{state.mouse_row})  Pts:{state.paint_points.len}", brush_st, canvas.width - 2)
+    }
+}
+
+fn render_tab_clipboard(buf: mut buffer.Buffer, area: geometry.Rect, state: ShowcaseState) {
+    let border_st = style.fg(style.default_style(), style.Color.Rgb(90, 130, 180))
+    let title_st = style.bold(style.fg(style.default_style(), style.Color.Rgb(130, 220, 255)))
+    draw_box(buf, area, "Cross-Platform Clipboard & OSC 52 (Phase 2)", border_st, title_st)
+    let inner = layout.inner(area, geometry.padding_xy(2, 1))
+    if inner.width < 4 or inner.height < 4 {
+        return
+    }
+    let ccaps = clipboard.capabilities()
+    let bname = clipboard_backend_name(ccaps.backend)
+    let _ = buffer.write_styled(buf, inner.x, inner.y, "Detected Backend: {bname}  (read={ccaps.can_read}, write={ccaps.can_write}, primary={ccaps.supports_primary})", style.bold(style.fg(style.default_style(), style.Color.Rgb(80, 220, 160))), inner.width)
+
+    let _ = buffer.write_text(buf, inner.x, inner.y + 2, "[y] System Copy   (clipboard.set_text)", inner.width)
+    if inner.height >= 4 {
+        let _ = buffer.write_text(buf, inner.x, inner.y + 3, "[p] System Read   (clipboard.get_text)", inner.width)
+    }
+    if inner.height >= 5 {
+        let _ = buffer.write_text(buf, inner.x, inner.y + 4, "[o] OSC 52 Copy   (clipboard.set_text_osc52)", inner.width)
+    }
+    if inner.height >= 6 {
+        let _ = buffer.write_text(buf, inner.x, inner.y + 5, "[r] OSC 52 Query  (clipboard.get_text_osc52)", inner.width)
+    }
+    if inner.height >= 8 {
+        let _ = buffer.write_styled(buf, inner.x, inner.y + 7, "Status: {state.clipboard_status}", style.fg(style.default_style(), style.Color.Rgb(255, 210, 120)), inner.width)
+    }
+    if inner.height >= 10 {
+        let _ = buffer.write_text(buf, inner.x, inner.y + 9, "Read Content: \"{state.clipboard_value}\"", inner.width)
+    }
+    if inner.height >= 12 {
+        let _ = buffer.write_text(buf, inner.x, inner.y + 11, "Last Bracketed Paste: \"{state.last_paste}\"", inner.width)
+    }
+}
+
+fn render_tab_layout(buf: mut buffer.Buffer, area: geometry.Rect, state: ShowcaseState) {
+    let border_st = style.fg(style.default_style(), style.Color.Rgb(90, 130, 180))
+    let accent_st = style.bold(style.fg(style.default_style(), style.Color.Rgb(80, 220, 160)))
+    let warn_st = style.bold(style.fg(style.default_style(), style.Color.Rgb(255, 190, 80)))
+
+    let rows = layout.split_vertical([layout.Constraint.Fixed(5), layout.Constraint.Fill(1)], area, 1)
+    let top_cols = layout.split_horizontal([layout.Constraint.Percentage(30), layout.Constraint.Ratio(1, 3), layout.Constraint.Fill(1)], rows[0], 1)
+
+    draw_box(buf, top_cols[0], "Percentage(30)", border_st, accent_st)
+    let _ = buffer.write_text(buf, top_cols[0].x + 2, top_cols[0].y + 2, "{top_cols[0].width}x{top_cols[0].height}", (top_cols[0].width - 4).max(0))
+
+    draw_box(buf, top_cols[1], "Ratio(1,3)", border_st, accent_st)
+    let _ = buffer.write_text(buf, top_cols[1].x + 2, top_cols[1].y + 2, "{top_cols[1].width}x{top_cols[1].height}", (top_cols[1].width - 4).max(0))
+
+    draw_box(buf, top_cols[2], "Fill(1)", border_st, accent_st)
+    let _ = buffer.write_text(buf, top_cols[2].x + 2, top_cols[2].y + 2, "{top_cols[2].width}x{top_cols[2].height}", (top_cols[2].width - 4).max(0))
+
+    draw_box(buf, rows[1], "Centered Overlay via layout.center + Double-Buffer Diff Stats", border_st, accent_st)
+    let centered = layout.center(rows[1], layout.Constraint.Percentage(65), layout.Constraint.Fixed(7))
+    if centered.width >= 6 and centered.height >= 4 {
+        let modal_bg = style.bg(style.default_style(), style.Color.Rgb(28, 34, 52))
+        buffer.fill_rect(buf, centered, " ", modal_bg)
+        draw_box(buf, centered, "layout.center(65%, Fixed(7))", warn_st, warn_st)
+        let inner = layout.inner(centered, geometry.padding_xy(2, 1))
+        let total = geometry.rect_area(buf.area)
+        let _ = buffer.write_styled(buf, inner.x, inner.y, "Centered Rect: ({centered.x},{centered.y}) {centered.width}x{centered.height}", style.bg(style.fg(style.default_style(), style.Color.White), style.Color.Rgb(28, 34, 52)), inner.width)
+        if inner.height >= 2 {
+            let _ = buffer.write_styled(buf, inner.x, inner.y + 1, "Frame #{state.frame_count} | Last Diff: {state.last_diff_cells} / {total} cells", style.bg(style.fg(style.default_style(), style.Color.Rgb(80, 220, 160)), style.Color.Rgb(28, 34, 52)), inner.width)
+        }
+        if inner.height >= 4 {
+            let _ = buffer.write_styled(buf, inner.x, inner.y + 3, "Resize terminal window to see constraints recompute live!", style.bg(style.fg(style.default_style(), style.Color.Rgb(190, 200, 220)), style.Color.Rgb(28, 34, 52)), inner.width)
+        }
+    }
+}
+
+fn render_footer(buf: mut buffer.Buffer, area: geometry.Rect, state: ShowcaseState) {
+    let bar = style.bg(style.fg(style.default_style(), style.Color.Rgb(200, 210, 230)), style.Color.Rgb(24, 30, 44))
+    buffer.fill_rect(buf, area, " ", bar)
+    let shape = cursor_shape_label(state.cursor_shape_idx)
+    let help = "[1-4/Tab] Tabs  [k] Kitty Mods  [s] Cursor:{shape}  [q/Esc/Ctrl+C] Quit"
+    let _ = buffer.write_styled(buf, area.x + 1, area.y, help, bar, (area.width - 2).max(0))
+}
+
+fn render_frame(buf: mut buffer.Buffer, state: ShowcaseState, caps: terminal.Capabilities) {
+    buffer.clear(buf)
+    let parts = layout.split_vertical([layout.Constraint.Fixed(2), layout.Constraint.Fill(1), layout.Constraint.Fixed(1)], buf.area, 1)
+    render_header(buf, parts[0], state, caps)
+    match state.active_tab {
+        0 => render_tab_styles(buf, parts[1])
+        1 => render_tab_input(buf, parts[1], state)
+        2 => render_tab_clipboard(buf, parts[1], state)
+        _ => render_tab_layout(buf, parts[1], state)
+    }
+    render_footer(buf, parts[2], state)
+}
+
+fn handle_tab_bar_click(col: i64, row: i64) -> i64? {
+    if row != 1 {
+        return none
+    }
+    if col >= 1 and col <= 23 {
+        return Some(0)
+    }
+    if col >= 25 and col <= 44 {
+        return Some(1)
+    }
+    if col >= 46 and col <= 61 {
+        return Some(2)
+    }
+    if col >= 63 and col <= 82 {
+        return Some(3)
+    }
+    return none
+}
+
+fn run_showcase() -> Result<(), error.ConsoleError> {
+    let mut term = terminal.enter_raw()?
+    defer terminal.restore(term)
+
+    terminal.enter_alternate_screen(term)?
+    terminal.set_title(term, "avocet-console Phase 1-3 Showcase")?
+    cursor.hide(term)?
+    terminal.enable_mouse(term)?
+    terminal.enable_bracketed_paste(term)?
+    terminal.enable_focus_events(term)?
+    terminal.flush(term)?
+
+    let caps = terminal.capabilities()
+    let mut sz = terminal.size(term)?
+    let mut area = geometry.rect_from_size(sz)
+    let mut prev = buffer.new_buffer(area)
+    let mut curr = buffer.new_buffer(area)
+
+    let mut state = ShowcaseState { event_log: ["Ready! Try keys, mouse, resize, or paste."] }
+
+    let mut running = true
+    let mut dirty = true
+
+    while running {
+        if dirty {
+            state.frame_count += 1
+            render_frame(curr, state, caps)
+            let diffs = buffer.diff(prev, curr)
+            state.last_diff_cells = diffs.len
+            if not diffs.is_empty() {
+                buffer.render_diff(term, diffs)?
+                prev = curr
+            }
+            dirty = false
+        }
+
+        match event.poll(term, 50)? {
+            Some(ev) => {
+                if event.is_ctrl_c(ev) {
+                    running = false
+                } else {
+                    state.event_log = push_log(state.event_log, format_event(ev))
+                    dirty = true
+
+                    match ev {
+                        event.Event.Key(k) => {
+                            let is_press = match k.kind {
+                                event.KeyEventKind.Release => false
+                                _ => true
+                            }
+                            if is_press {
+                                match k.code {
+                                    event.KeyCode.Esc => {
+                                        running = false
+                                    }
+                                    event.KeyCode.Char("q") => {
+                                        running = false
+                                    }
+                                    event.KeyCode.Char("1") => {
+                                        state.active_tab = 0
+                                    }
+                                    event.KeyCode.Char("2") => {
+                                        state.active_tab = 1
+                                    }
+                                    event.KeyCode.Char("3") => {
+                                        state.active_tab = 2
+                                    }
+                                    event.KeyCode.Char("4") => {
+                                        state.active_tab = 3
+                                    }
+                                    event.KeyCode.Tab => {
+                                        state.active_tab = (state.active_tab + 1) % 4
+                                    }
+                                    event.KeyCode.BackTab => {
+                                        state.active_tab = (state.active_tab + 3) % 4
+                                    }
+                                    event.KeyCode.Right => {
+                                        state.active_tab = (state.active_tab + 1) % 4
+                                    }
+                                    event.KeyCode.Left => {
+                                        state.active_tab = (state.active_tab + 3) % 4
+                                    }
+                                    event.KeyCode.Char("k") => {
+                                        if state.enhanced_keyboard {
+                                            let _ = terminal.disable_enhanced_keyboard(term)
+                                            state.enhanced_keyboard = false
+                                        } else {
+                                            let _ = terminal.enable_enhanced_keyboard(term)
+                                            state.enhanced_keyboard = true
+                                        }
+                                        let _ = terminal.flush(term)
+                                    }
+                                    event.KeyCode.Char("s") => {
+                                        state.cursor_shape_idx = (state.cursor_shape_idx + 1) % 4
+                                        let _ = cursor.set_shape(term, cursor_shape_by_idx(state.cursor_shape_idx))
+                                        let _ = terminal.flush(term)
+                                    }
+                                    event.KeyCode.Char("c") => {
+                                        if state.active_tab == 1 {
+                                            state.paint_points = []
+                                        }
+                                    }
+                                    event.KeyCode.Char("y") => {
+                                        if state.active_tab == 2 {
+                                            match clipboard.set_text("Hello from avocet-console! 안녕하세요 🚀") {
+                                                Ok(_) => {
+                                                    state.clipboard_status = "Copied sample text via system clipboard."
+                                                }
+                                                Err(e) => {
+                                                    state.clipboard_status = "System copy failed: {e}"
+                                                }
+                                            }
+                                        }
+                                    }
+                                    event.KeyCode.Char("p") => {
+                                        if state.active_tab == 2 {
+                                            match clipboard.get_text() {
+                                                Ok(txt) => {
+                                                    state.clipboard_value = txt
+                                                    state.clipboard_status = "Read clipboard successfully."
+                                                }
+                                                Err(e) => {
+                                                    state.clipboard_status = "System read failed: {e}"
+                                                }
+                                            }
+                                        }
+                                    }
+                                    event.KeyCode.Char("o") => {
+                                        if state.active_tab == 2 {
+                                            match clipboard.set_text_osc52(term, "OSC 52 from avocet-console! 안녕") {
+                                                Ok(_) => {
+                                                    state.clipboard_status = "Sent OSC 52 copy sequence."
+                                                }
+                                                Err(e) => {
+                                                    state.clipboard_status = "OSC 52 copy failed: {e}"
+                                                }
+                                            }
+                                        }
+                                    }
+                                    event.KeyCode.Char("r") => {
+                                        if state.active_tab == 2 {
+                                            match clipboard.get_text_osc52(term, 400) {
+                                                Ok(txt) => {
+                                                    state.clipboard_value = txt
+                                                    state.clipboard_status = "Read OSC 52 response successfully."
+                                                }
+                                                Err(e) => {
+                                                    state.clipboard_status = "OSC 52 read failed: {e}"
+                                                }
+                                            }
+                                        }
+                                    }
+                                    _ => {}
+                                }
+                            }
+                        }
+                        event.Event.Mouse(m) => {
+                            state.mouse_col = m.position.col
+                            state.mouse_row = m.position.row
+                            let parts = layout.split_vertical([layout.Constraint.Fixed(2), layout.Constraint.Fill(1), layout.Constraint.Fixed(1)], area, 1)
+                            match m.kind {
+                                event.MouseEventKind.Down(_) => {
+                                    match handle_tab_bar_click(m.position.col, m.position.row) {
+                                        Some(t) => {
+                                            state.active_tab = t
+                                        }
+                                        none => {
+                                            if state.active_tab == 1 {
+                                                let canvas = tab2_canvas_rect(parts[1])
+                                                if geometry.rect_contains(canvas, m.position) {
+                                                    state.paint_points.push((m.position.col - canvas.x, m.position.row - canvas.y, state.brush_color))
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                event.MouseEventKind.Drag(_) => {
+                                    if state.active_tab == 1 {
+                                        let canvas = tab2_canvas_rect(parts[1])
+                                        if geometry.rect_contains(canvas, m.position) {
+                                            state.paint_points.push((m.position.col - canvas.x, m.position.row - canvas.y, state.brush_color))
+                                        }
+                                    }
+                                }
+                                event.MouseEventKind.ScrollUp => {
+                                    state.brush_color = (state.brush_color + 1) % 6
+                                }
+                                event.MouseEventKind.ScrollDown => {
+                                    state.brush_color = (state.brush_color + 5) % 6
+                                }
+                                _ => {}
+                            }
+                        }
+                        event.Event.Resize(new_sz) => {
+                            sz = new_sz
+                            area = geometry.rect_from_size(sz)
+                            buffer.resize(prev, area)
+                            buffer.clear(prev)
+                            buffer.resize(curr, area)
+                            terminal.clear(term, terminal.ClearMode.All)?
+                            terminal.flush(term)?
+                        }
+                        event.Event.FocusGained => {
+                            state.focus_active = true
+                        }
+                        event.Event.FocusLost => {
+                            state.focus_active = false
+                        }
+                        event.Event.Paste(txt) => {
+                            state.last_paste = txt
+                        }
+                    }
+                }
+            }
+            none => {}
+        }
+    }
+
+    return Ok(())
+}
+
+pub fn main() -> i32 {
+    match run_showcase() {
+        Ok(_) => return 0
+        Err(err) => {
+            std.io.eprintln("avocet-console showcase error: {err}")
+            return 1
+        }
+    }
+}
+
+test "showcase renders all four tabs and produces valid diffs" {
+    let area = geometry.rect(0, 0, 100, 28)
+    let caps = terminal.capabilities()
+    let mut prev = buffer.new_buffer(area)
+    let mut curr = buffer.new_buffer(area)
+    let mut state = ShowcaseState { event_log: ["Key [Press] LCtrl+'a'", "Mouse Down(Left x2) @ (12,7)"], paint_points: [(2, 2, 0), (3, 2, 1)], last_paste: "pasted text" }
+
+    let mut tab = 0
+    while tab < 4 {
+        state.active_tab = tab
+        state.frame_count += 1
+        render_frame(curr, state, caps)
+        let d = buffer.diff(prev, curr)
+        assert not d.is_empty()
+        prev = curr
+        tab += 1
+    }
+    // Re-rendering identical state produces zero diff cells
+    render_frame(curr, state, caps)
+    assert buffer.diff(prev, curr).is_empty()
+    // Left/Right modifier formatting check
+    let mods = event.KeyModifiers { ctrl: true, ctrl_side: event.ModifierSide.Left, shift: true, shift_side: event.ModifierSide.Right }
+    assert format_modifiers(mods) == "LCtrl+RShift+"
+}
