@@ -1,12 +1,12 @@
 // Declarative MVU TUI example showcasing Phase 4 widgets, focus, and app.Session runtime.
-use avocet_console.error as error
-use avocet_console.event as event
-use avocet_console.geometry as geometry
-use avocet_console.style as style
-use avocet_console.tui.app as app
-use avocet_console.tui.buffer as buffer
-use avocet_console.tui.layout as layout
-use avocet_console.tui.widget as ui
+use avocet_terminal.error as error
+use avocet_terminal.event as event
+use avocet_terminal.geometry as geometry
+use avocet_terminal.style as style
+use avocet_terminal.tui.app as app
+use avocet_terminal.tui.buffer as buffer
+use avocet_terminal.tui.layout as layout
+use avocet_terminal.tui.widget as ui
 
 struct TaskItem {
     title: str
@@ -215,10 +215,10 @@ fn view(state: AppState) -> ui.Node<Msg> {
         ui.block_with(ui.Block { title: Some("Tasks Overview (Table)"), border: ui.BorderStyle.Rounded, border_style: border_st }, [ui.table(cols, rows, state.table_state, hl_st)])
     }
 
-    let main_screen = ui.block_with(ui.Block { title: Some("avocet-console Phase 4 MVU Task Manager"), title_alignment: geometry.Alignment.Center, border: ui.BorderStyle.Rounded, border_style: accent, padding: geometry.padding_xy(1, 0) }, [ui.column_with(layout.Layout { constraints: [layout.Constraint.Fixed(1), layout.Constraint.Fixed(1), layout.Constraint.Fill(1), layout.Constraint.Fixed(1)], spacing: 1 }, [tab_bar, progress, body, ui.styled_text("Tab/Shift+Tab: Focus | Enter: Add/Toggle | 1-2: Tabs | m: Modal | Esc: Quit", style.dim(style.default_style()))])])
+    let main_screen = ui.block_with(ui.Block { title: Some("avocet-terminal Phase 4 MVU Task Manager"), title_alignment: geometry.Alignment.Center, border: ui.BorderStyle.Rounded, border_style: accent, padding: geometry.padding_xy(1, 0) }, [ui.column_with(layout.Layout { constraints: [layout.Constraint.Fixed(1), layout.Constraint.Fixed(1), layout.Constraint.Fill(1), layout.Constraint.Fixed(1)], spacing: 1 }, [tab_bar, progress, body, ui.styled_text("Tab/Shift+Tab: Focus | Enter: Add/Toggle | 1-2: Tabs | m: Modal | Esc: Quit", style.dim(style.default_style()))])])
 
     if state.show_modal {
-        let help_text = ui.paragraph<Msg>(ui.Paragraph { text: "avocet-console Phase 4 TUI 프레임워크 예제입니다.\n\n- Tab / Shift+Tab 으로 위젯 포커스를 전환합니다.\n- 마우스로 탭·버튼·체크박스를 직접 클릭할 수 있습니다.\n- 'm' 또는 닫기 버튼으로 이 모달을 닫습니다.", wrap: ui.WrapMode.Word })
+        let help_text = ui.paragraph<Msg>(ui.Paragraph { text: "avocet-terminal Phase 4 TUI 프레임워크 예제입니다.\n\n- Tab / Shift+Tab 으로 위젯 포커스를 전환합니다.\n- 마우스로 탭·버튼·체크박스를 직접 클릭할 수 있습니다.\n- 'm' 또는 닫기 버튼으로 이 모달을 닫습니다.", wrap: ui.WrapMode.Word })
         return ui.modal(ui.Modal { title: Some("Help Modal"), width: layout.Constraint.Percentage(65), height: layout.Constraint.Fixed(10), backdrop_style: style.dim(style.default_style()) }, ui.column([help_text, ui.button("Close", Msg.ToggleModal, true, accent)]))
     }
     return main_screen

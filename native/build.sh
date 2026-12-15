@@ -8,7 +8,7 @@ mkdir -p "${OUT_DIR}"
 CC="${CC:-cc}"
 "${CC}" -std=c11 -O2 -Wall -Wextra -Werror -shared -fPIC \
     -I"${ROOT_DIR}/native" \
-    "${ROOT_DIR}/native/avocet_console_native.c" \
-    -o "${OUT_DIR}/libavocet_console_native.so"
+    "${ROOT_DIR}/native/avocet_terminal_native.c" \
+    -o "${OUT_DIR}/libavocet_terminal_native.so"
 
-echo "Built ${OUT_DIR}/libavocet_console_native.so"
+echo "Built ${OUT_DIR}/libavocet_terminal_native.so"

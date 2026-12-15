@@ -1,4 +1,4 @@
-// avocet-console: Cross-platform terminal I/O and high-level TUI framework for Avocet.
+// avocet-terminal: Cross-platform terminal I/O and high-level TUI framework for Avocet.
 use backend.linux as linux_backend
 use backend.native as native_backend
 use backend.windows as windows_backend
@@ -24,7 +24,7 @@ pub fn active_platform() -> terminal.Platform {
     return terminal.platform()
 }
 
-test "avocet-console Phase 1 integration" {
+test "avocet-terminal Phase 1 integration" {
     assert version() == "0.1.0"
     assert match active_platform() {
         terminal.Platform.Linux => true

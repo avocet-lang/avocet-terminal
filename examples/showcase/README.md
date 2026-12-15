@@ -1,6 +1,6 @@
-# avocet-console Showcase (Phase 1–3)
+# avocet-terminal Showcase (Phase 1–3)
 
-`avocet-console`의 현재까지 구현된 기능(Phase 1~3)을 한 번에 시연하고 테스트할 수 있는 대화형 터미널 예제 프로젝트입니다.
+`avocet-terminal`의 현재까지 구현된 기능(Phase 1~3)을 한 번에 시연하고 테스트할 수 있는 대화형 터미널 예제 프로젝트입니다.
 
 ## 시연 기능
 

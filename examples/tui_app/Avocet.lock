@@ -4,15 +4,15 @@
 lockfile_version = 1
 
 [[package]]
-name = "avocet-console"
+name = "avocet-terminal"
 version = "0.1.0"
 source = "path:../.."
-checksum = "sha256:0a2a5831fe91229eaa72f08d1419b1d2c2cb361e3928d38e7843dbef21baef83"
+checksum = "sha256:557a8829b2d30defda854e0e182383fd585bcd607294910fc65c6feccbb1e378"
 dependencies = []
 
 [[package]]
-name = "avocet-console-tui-app"
+name = "avocet-terminal-tui-app"
 version = "0.1.0"
 source = "path:."
-checksum = "sha256:6fc8529e80eaed1166c5c1a3932b4e29aaeca040bd6a16b4cac52a221d124518"
-dependencies = ["avocet-console"]
+checksum = "sha256:7b8933a728198af55f6fc943680df143b972e05e635f82c7c351a8b5f8f685db"
+dependencies = ["avocet-terminal"]

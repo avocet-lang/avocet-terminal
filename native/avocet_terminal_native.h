@@ -1,5 +1,5 @@
-#ifndef AVOCET_CONSOLE_NATIVE_H
-#define AVOCET_CONSOLE_NATIVE_H
+#ifndef AVOCET_TERMINAL_NATIVE_H
+#define AVOCET_TERMINAL_NATIVE_H
 
 #include <stdint.h>
 

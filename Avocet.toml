@@ -1,5 +1,5 @@
 [package]
-name = "avocet-console"
+name = "avocet-terminal"
 version = "0.1.0"
 edition = "2026"
 exports = [
@@ -21,11 +21,11 @@ exports = [
 [native]
 include-dirs = ["native"]
 lib-dirs = ["native/lib"]
-libs = ["avocet_console_native"]
+libs = ["avocet_terminal_native"]
 
 [native.linux]
-runtime-files = ["native/lib/libavocet_console_native.so"]
+runtime-files = ["native/lib/libavocet_terminal_native.so"]
 
 [native.windows]
-libs = ["avocet_console_native", "kernel32", "user32"]
-runtime-files = ["native/lib/avocet_console_native.dll"]
+libs = ["avocet_terminal_native", "kernel32", "user32"]
+runtime-files = ["native/lib/avocet_terminal_native.dll"]

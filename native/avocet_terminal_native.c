@@ -2,7 +2,7 @@
 #define _POSIX_C_SOURCE 200809L
 #endif
 
-#include "avocet_console_native.h"
+#include "avocet_terminal_native.h"
 
 #include <stdint.h>
 #include <stdio.h>

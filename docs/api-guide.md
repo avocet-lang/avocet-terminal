@@ -1,6 +1,6 @@
-# avocet-console API 사용자 설명서
+# avocet-terminal API 사용자 설명서
 
-`avocet-console`은 Avocet 언어 환경에서 **Linux**와 **Windows**를 모두 지원하는 크로스 플랫폼 고급 터미널 입출력 및 고수준 TUI 프레임워크 라이브러리입니다.  
+`avocet-terminal`은 Avocet 언어 환경에서 **Linux**와 **Windows**를 모두 지원하는 크로스 플랫폼 고급 터미널 입출력 및 고수준 TUI 프레임워크 라이브러리입니다.\
 이 문서는 패키지 설치부터 저수준 터미널 제어, 입력 이벤트·클립보드, 레이아웃·더블 버퍼링, 선언적 위젯과 MVU 앱 런타임까지 모든 공개 API의 사용법을 설명합니다.
 
 ---
@@ -9,7 +9,7 @@
 
 ### 1.1. 네이티브 C 심 빌드 및 의존성 추가
 
-`avocet-console`은 `Avocet.toml`의 `[native]` 설정을 통해 네이티브 C 심 라이브러리를 전이적으로 링크합니다. 먼저 `avocet-console` 저장소에서 플랫폼별 공유 라이브러리를 빌드하세요.
+`avocet-terminal`은 `Avocet.toml`의 `[native]` 설정을 통해 네이티브 C 심 라이브러리를 전이적으로 링크합니다. 먼저 `avocet-terminal` 저장소에서 플랫폼별 공유 라이브러리를 빌드하세요.
 
 ```bash
 # Linux
@@ -28,7 +28,7 @@ version = "0.1.0"
 edition = "2026"
 
 [dependencies]
-avocet-console = { path = "../avocet-console" }
+avocet-terminal = { path = "../avocet-terminal" }
 ```
 
 ### 1.2. 모듈 임포트 규칙
@@ -36,28 +36,28 @@ avocet-console = { path = "../avocet-console" }
 패키지 이름의 하이픈(`-`)은 Avocet 모듈 경로에서 밑줄(`_`)로 정규화됩니다.
 
 ```avocet
-use avocet_console as console
-use avocet_console.error as error
-use avocet_console.geometry as geometry
-use avocet_console.style as style
-use avocet_console.terminal as terminal
-use avocet_console.cursor as cursor
-use avocet_console.event as event
-use avocet_console.clipboard as clipboard
-use avocet_console.tui.layout as layout
-use avocet_console.tui.buffer as buffer
-use avocet_console.tui.widget as ui
-use avocet_console.tui.app as app
+use avocet_terminal as console
+use avocet_terminal.error as error
+use avocet_terminal.geometry as geometry
+use avocet_terminal.style as style
+use avocet_terminal.terminal as terminal
+use avocet_terminal.cursor as cursor
+use avocet_terminal.event as event
+use avocet_terminal.clipboard as clipboard
+use avocet_terminal.tui.layout as layout
+use avocet_terminal.tui.buffer as buffer
+use avocet_terminal.tui.widget as ui
+use avocet_terminal.tui.app as app
 ```
 
 ### 1.3. 빠른 예제 1 — 저수준 터미널 제어
 
 ```avocet
-use avocet_console.cursor as cursor
-use avocet_console.error as error
-use avocet_console.event as event
-use avocet_console.style as style
-use avocet_console.terminal as terminal
+use avocet_terminal.cursor as cursor
+use avocet_terminal.error as error
+use avocet_terminal.event as event
+use avocet_terminal.style as style
+use avocet_terminal.terminal as terminal
 
 fn run() -> Result<(), error.ConsoleError> {
     let mut term = terminal.enter_raw()?
@@ -105,10 +105,10 @@ pub fn main() -> i32 {
 ### 1.4. 빠른 예제 2 — 선언적 MVU TUI 앱
 
 ```avocet
-use avocet_console.error as error
-use avocet_console.event as event
-use avocet_console.tui.app as app
-use avocet_console.tui.widget as ui
+use avocet_terminal.error as error
+use avocet_terminal.event as event
+use avocet_terminal.tui.app as app
+use avocet_terminal.tui.widget as ui
 
 enum Msg {
     Inc
@@ -191,24 +191,24 @@ fn run() -> Result<(), error.ConsoleError> {
 
 | 모듈 경로 | 역할 |
 | :--- | :--- |
-| `avocet_console` | 패키지 버전(`VERSION`, `version`) 및 실행 플랫폼 조회(`active_platform`) |
-| `avocet_console.error` | `ConsoleError`, `ConsoleErrorKind`, `Display` 트레이트 및 에러 생성자 |
-| `avocet_console.geometry` | `Position`, `Size`, `Rect`, `Padding`, `Margin`, `Alignment` 및 사각형 연산 |
-| `avocet_console.style` | 16색/256색/TrueColor, 텍스트 속성(`Modifiers`), `Style`, Hex·ANSI 변환 및 제거 |
-| `avocet_console.terminal` | Raw/Cooked 모드, `defer` 복원, 대체 화면, 크기 조회, 화면 지우기/스크롤, 텍스트·바이트 I/O |
-| `avocet_console.cursor` | 커서 절대/상대 이동, 표시/숨김, 모양(`CursorShape`), 위치·상태 조회, 저장/복원 |
-| `avocet_console.event` | 키보드(좌/우 수식 키 포함), 마우스(클릭·드래그·휠·더블클릭), 리사이즈, 포커스, Paste 이벤트 |
-| `avocet_console.clipboard` | 시스템 클립보드(Win32/Wayland/X11) 및 터미널 OSC 52 읽기·쓰기 |
-| `avocet_console.tui.layout` | `Constraint` 기반 2D 영역 분할(`split`, `inner`, `center`) |
-| `avocet_console.tui.buffer` | 유니코드 표시 폭 계산, 줄바꿈/자르기, 셀 더블 버퍼, 최소 변경 차분 렌더러 |
-| `avocet_console.tui.widget` | 선언적 위젯(`Node<Msg>`), 포커스 관리(`FocusOrder`), 히트 테스트, 클릭 메시지 디스패치 |
-| `avocet_console.tui.app` | 세션 기반 MVU 및 즉시 모드 TUI 런타임(`Session`, `Transition`, `Frame`) |
+| `avocet_terminal` | 패키지 버전(`VERSION`, `version`) 및 실행 플랫폼 조회(`active_platform`) |
+| `avocet_terminal.error` | `ConsoleError`, `ConsoleErrorKind`, `Display` 트레이트 및 에러 생성자 |
+| `avocet_terminal.geometry` | `Position`, `Size`, `Rect`, `Padding`, `Margin`, `Alignment` 및 사각형 연산 |
+| `avocet_terminal.style` | 16색/256색/TrueColor, 텍스트 속성(`Modifiers`), `Style`, Hex·ANSI 변환 및 제거 |
+| `avocet_terminal.terminal` | Raw/Cooked 모드, `defer` 복원, 대체 화면, 크기 조회, 화면 지우기/스크롤, 텍스트·바이트 I/O |
+| `avocet_terminal.cursor` | 커서 절대/상대 이동, 표시/숨김, 모양(`CursorShape`), 위치·상태 조회, 저장/복원 |
+| `avocet_terminal.event` | 키보드(좌/우 수식 키 포함), 마우스(클릭·드래그·휠·더블클릭), 리사이즈, 포커스, Paste 이벤트 |
+| `avocet_terminal.clipboard` | 시스템 클립보드(Win32/Wayland/X11) 및 터미널 OSC 52 읽기·쓰기 |
+| `avocet_terminal.tui.layout` | `Constraint` 기반 2D 영역 분할(`split`, `inner`, `center`) |
+| `avocet_terminal.tui.buffer` | 유니코드 표시 폭 계산, 줄바꿈/자르기, 셀 더블 버퍼, 최소 변경 차분 렌더러 |
+| `avocet_terminal.tui.widget` | 선언적 위젯(`Node<Msg>`), 포커스 관리(`FocusOrder`), 히트 테스트, 클릭 메시지 디스패치 |
+| `avocet_terminal.tui.app` | 세션 기반 MVU 및 즉시 모드 TUI 런타임(`Session`, `Transition`, `Frame`) |
 
 ---
 
 ## 3. 모듈별 API 레퍼런스
 
-### 3.1. `avocet_console` (진입점)
+### 3.1. `avocet_terminal` (진입점)
 
 - `pub const VERSION: str = "0.1.0"`
 - `pub fn version() -> str` — 라이브러리 버전 문자열 반환
@@ -216,7 +216,7 @@ fn run() -> Result<(), error.ConsoleError> {
 
 ---
 
-### 3.2. `avocet_console.error`
+### 3.2. `avocet_terminal.error`
 
 모든 실패 가능한 터미널·이벤트·클립보드 API는 `Result<T, error.ConsoleError>`를 반환합니다. `ConsoleError`는 `Display`를 구현하므로 `"{err}"`로 바로 포매팅할 수 있습니다.
 
@@ -233,7 +233,7 @@ fn run() -> Result<(), error.ConsoleError> {
 
 ---
 
-### 3.3. `avocet_console.geometry`
+### 3.3. `avocet_terminal.geometry`
 
 #### 타입 (모두 비음수 `invariant` 보장)
 
@@ -257,7 +257,7 @@ fn run() -> Result<(), error.ConsoleError> {
 
 ---
 
-### 3.4. `avocet_console.style`
+### 3.4. `avocet_terminal.style`
 
 #### 타입
 
@@ -289,7 +289,7 @@ fn run() -> Result<(), error.ConsoleError> {
 
 ---
 
-### 3.5. `avocet_console.terminal`
+### 3.5. `avocet_terminal.terminal`
 
 #### 주요 타입
 
@@ -341,7 +341,7 @@ fn run() -> Result<(), error.ConsoleError> {
 
 ---
 
-### 3.6. `avocet_console.cursor`
+### 3.6. `avocet_terminal.cursor`
 
 #### 타입
 
@@ -357,7 +357,7 @@ fn run() -> Result<(), error.ConsoleError> {
 
 ---
 
-### 3.7. `avocet_console.event`
+### 3.7. `avocet_terminal.event`
 
 #### 타입
 
@@ -389,7 +389,7 @@ fn run() -> Result<(), error.ConsoleError> {
 
 ---
 
-### 3.8. `avocet_console.clipboard`
+### 3.8. `avocet_terminal.clipboard`
 
 #### 타입
 
@@ -408,7 +408,7 @@ fn run() -> Result<(), error.ConsoleError> {
 
 ---
 
-### 3.9. `avocet_console.tui.layout`
+### 3.9. `avocet_terminal.tui.layout`
 
 #### 타입
 
@@ -431,7 +431,7 @@ fn run() -> Result<(), error.ConsoleError> {
 
 ---
 
-### 3.10. `avocet_console.tui.buffer`
+### 3.10. `avocet_terminal.tui.buffer`
 
 #### 타입
 
@@ -460,7 +460,7 @@ fn run() -> Result<(), error.ConsoleError> {
 
 ---
 
-### 3.11. `avocet_console.tui.widget`
+### 3.11. `avocet_terminal.tui.widget`
 
 #### 주요 타입
 
@@ -504,7 +504,7 @@ fn run() -> Result<(), error.ConsoleError> {
 
 ---
 
-### 3.12. `avocet_console.tui.app`
+### 3.12. `avocet_terminal.tui.app`
 
 #### 타입
 
