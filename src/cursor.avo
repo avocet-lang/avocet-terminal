@@ -53,17 +53,17 @@ fn cursor_shape_seq(shape: CursorShape) -> str {
     return "\u{1B}[{code} q"
 }
 
-pub fn move_to(term: mut terminal.Terminal, col: i64, row: i64) -> Result<(), error.ConsoleError>
+pub fn move_to(term: mut terminal.Terminal, col: i64, row: i64) -> Result<(), error.TerminalError>
     requires col >= 0 and row >= 0
 {
     return terminal.write_text(term, move_to_seq(col, row))
 }
 
-pub fn move_to_pos(term: mut terminal.Terminal, pos: geometry.Position) -> Result<(), error.ConsoleError> {
+pub fn move_to_pos(term: mut terminal.Terminal, pos: geometry.Position) -> Result<(), error.TerminalError> {
     return move_to(term, pos.col, pos.row)
 }
 
-pub fn move_up(term: mut terminal.Terminal, rows: i64) -> Result<(), error.ConsoleError>
+pub fn move_up(term: mut terminal.Terminal, rows: i64) -> Result<(), error.TerminalError>
     requires rows >= 0
 {
     if rows == 0 {
@@ -72,7 +72,7 @@ pub fn move_up(term: mut terminal.Terminal, rows: i64) -> Result<(), error.Conso
     return terminal.write_text(term, "\u{1B}[{rows}A")
 }
 
-pub fn move_down(term: mut terminal.Terminal, rows: i64) -> Result<(), error.ConsoleError>
+pub fn move_down(term: mut terminal.Terminal, rows: i64) -> Result<(), error.TerminalError>
     requires rows >= 0
 {
     if rows == 0 {
@@ -81,7 +81,7 @@ pub fn move_down(term: mut terminal.Terminal, rows: i64) -> Result<(), error.Con
     return terminal.write_text(term, "\u{1B}[{rows}B")
 }
 
-pub fn move_right(term: mut terminal.Terminal, cols: i64) -> Result<(), error.ConsoleError>
+pub fn move_right(term: mut terminal.Terminal, cols: i64) -> Result<(), error.TerminalError>
     requires cols >= 0
 {
     if cols == 0 {
@@ -90,7 +90,7 @@ pub fn move_right(term: mut terminal.Terminal, cols: i64) -> Result<(), error.Co
     return terminal.write_text(term, "\u{1B}[{cols}C")
 }
 
-pub fn move_left(term: mut terminal.Terminal, cols: i64) -> Result<(), error.ConsoleError>
+pub fn move_left(term: mut terminal.Terminal, cols: i64) -> Result<(), error.TerminalError>
     requires cols >= 0
 {
     if cols == 0 {
@@ -99,19 +99,19 @@ pub fn move_left(term: mut terminal.Terminal, cols: i64) -> Result<(), error.Con
     return terminal.write_text(term, "\u{1B}[{cols}D")
 }
 
-pub fn move_to_column(term: mut terminal.Terminal, col: i64) -> Result<(), error.ConsoleError>
+pub fn move_to_column(term: mut terminal.Terminal, col: i64) -> Result<(), error.TerminalError>
     requires col >= 0
 {
     return terminal.write_text(term, "\u{1B}[{col + 1}G")
 }
 
-pub fn move_to_row(term: mut terminal.Terminal, row: i64) -> Result<(), error.ConsoleError>
+pub fn move_to_row(term: mut terminal.Terminal, row: i64) -> Result<(), error.TerminalError>
     requires row >= 0
 {
     return terminal.write_text(term, "\u{1B}[{row + 1}d")
 }
 
-pub fn move_to_next_line(term: mut terminal.Terminal, lines: i64) -> Result<(), error.ConsoleError>
+pub fn move_to_next_line(term: mut terminal.Terminal, lines: i64) -> Result<(), error.TerminalError>
     requires lines >= 0
 {
     if lines == 0 {
@@ -120,7 +120,7 @@ pub fn move_to_next_line(term: mut terminal.Terminal, lines: i64) -> Result<(), 
     return terminal.write_text(term, "\u{1B}[{lines}E")
 }
 
-pub fn move_to_prev_line(term: mut terminal.Terminal, lines: i64) -> Result<(), error.ConsoleError>
+pub fn move_to_prev_line(term: mut terminal.Terminal, lines: i64) -> Result<(), error.TerminalError>
     requires lines >= 0
 {
     if lines == 0 {
@@ -129,11 +129,11 @@ pub fn move_to_prev_line(term: mut terminal.Terminal, lines: i64) -> Result<(), 
     return terminal.write_text(term, "\u{1B}[{lines}F")
 }
 
-pub fn position(term: mut terminal.Terminal) -> Result<geometry.Position, error.ConsoleError> {
+pub fn position(term: mut terminal.Terminal) -> Result<geometry.Position, error.TerminalError> {
     return native.query_cursor_position(terminal.handle_id(term))
 }
 
-pub fn state(term: mut terminal.Terminal) -> Result<CursorState, error.ConsoleError> {
+pub fn state(term: mut terminal.Terminal) -> Result<CursorState, error.TerminalError> {
     let pos = position(term)?
     let handle = terminal.handle_id(term)
     let visible = not native.is_cursor_hidden(handle)
@@ -141,29 +141,29 @@ pub fn state(term: mut terminal.Terminal) -> Result<CursorState, error.ConsoleEr
     return Ok(CursorState { position: pos, visible: visible, shape: shape })
 }
 
-pub fn show(term: mut terminal.Terminal) -> Result<(), error.ConsoleError> {
+pub fn show(term: mut terminal.Terminal) -> Result<(), error.TerminalError> {
     terminal.write_text(term, "\u{1B}[?25h")?
     native.mark_cursor_hidden(terminal.handle_id(term), false)
     return Ok(())
 }
 
-pub fn hide(term: mut terminal.Terminal) -> Result<(), error.ConsoleError> {
+pub fn hide(term: mut terminal.Terminal) -> Result<(), error.TerminalError> {
     terminal.write_text(term, "\u{1B}[?25l")?
     native.mark_cursor_hidden(terminal.handle_id(term), true)
     return Ok(())
 }
 
-pub fn set_shape(term: mut terminal.Terminal, shape: CursorShape) -> Result<(), error.ConsoleError> {
+pub fn set_shape(term: mut terminal.Terminal, shape: CursorShape) -> Result<(), error.TerminalError> {
     terminal.write_text(term, cursor_shape_seq(shape))?
     native.mark_cursor_shape(terminal.handle_id(term), shape_code(shape))
     return Ok(())
 }
 
-pub fn save(term: mut terminal.Terminal) -> Result<(), error.ConsoleError> {
+pub fn save(term: mut terminal.Terminal) -> Result<(), error.TerminalError> {
     return terminal.write_text(term, "\u{1B}7")
 }
 
-pub fn restore(term: mut terminal.Terminal) -> Result<(), error.ConsoleError> {
+pub fn restore(term: mut terminal.Terminal) -> Result<(), error.TerminalError> {
     return terminal.write_text(term, "\u{1B}8")
 }
 

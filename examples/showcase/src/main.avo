@@ -376,7 +376,7 @@ fn render_tab_styles(buf: mut buffer.Buffer, area: geometry.Rect) {
         }
         if inner_bot.height >= 5 {
             let wrap_w = (inner_bot.width - 2).min(42)
-            let para = "Avocet 콘솔 라이브러리는 Linux와 Windows에서 일관된 UTF-8 전각/반각 폭 계산과 자동 줄바꿈을 지원합니다. 🚀"
+            let para = "Avocet 터미널 라이브러리는 Linux와 Windows에서 일관된 UTF-8 전각/반각 폭 계산과 자동 줄바꿈을 지원합니다. 🚀"
             let wrapped = buffer.wrap_text(para, wrap_w)
             let _ = buffer.write_styled(buf, inner_bot.x, inner_bot.y + 3, "wrap_text (width={wrap_w}):", style.bold(style.fg(style.default_style(), style.Color.Cyan)), inner_bot.width)
             let mut row = inner_bot.y + 4
@@ -541,7 +541,7 @@ fn handle_tab_bar_click(col: i64, row: i64) -> i64? {
     return none
 }
 
-fn run_showcase() -> Result<(), error.ConsoleError> {
+fn run_showcase() -> Result<(), error.TerminalError> {
     let mut term = terminal.enter_raw()?
     defer terminal.restore(term)
 

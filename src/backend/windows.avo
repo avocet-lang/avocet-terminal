@@ -17,21 +17,21 @@ pub struct WindowsTerminalState {
 
 pub extern fn is_tty() -> bool
 
-pub extern fn enter_raw() -> Result<WindowsTerminalState, error.ConsoleError>
+pub extern fn enter_raw() -> Result<WindowsTerminalState, error.TerminalError>
 
 pub extern fn restore(state: mut WindowsTerminalState)
 
-pub extern fn set_enhanced_keyboard(state: mut WindowsTerminalState, enabled: bool) -> Result<(), error.ConsoleError>
+pub extern fn set_enhanced_keyboard(state: mut WindowsTerminalState, enabled: bool) -> Result<(), error.TerminalError>
 
-pub extern fn query_size(stdout_handle: i64) -> Result<geometry.Size, error.ConsoleError>
+pub extern fn query_size(stdout_handle: i64) -> Result<geometry.Size, error.TerminalError>
 
-pub extern fn write_all(stdout_handle: i64, bytes: [u8]) -> Result<(), error.ConsoleError>
+pub extern fn write_all(stdout_handle: i64, bytes: [u8]) -> Result<(), error.TerminalError>
 
-pub extern fn poll_event(state: mut WindowsTerminalState, timeout_ms: i64) -> Result<event.Event?, error.ConsoleError>
+pub extern fn poll_event(state: mut WindowsTerminalState, timeout_ms: i64) -> Result<event.Event?, error.TerminalError>
     requires timeout_ms >= 0
 
-pub extern fn clipboard_get() -> Result<str, error.ConsoleError>
+pub extern fn clipboard_get() -> Result<str, error.TerminalError>
 
-pub extern fn clipboard_set(text: str) -> Result<(), error.ConsoleError>
+pub extern fn clipboard_set(text: str) -> Result<(), error.TerminalError>
 
-pub extern fn clipboard_clear() -> Result<(), error.ConsoleError>
+pub extern fn clipboard_clear() -> Result<(), error.TerminalError>

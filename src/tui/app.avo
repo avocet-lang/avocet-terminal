@@ -51,7 +51,7 @@ fn to_terminal_config(cfg: AppConfig) -> terminal.TerminalConfig {
     return terminal.TerminalConfig { raw_mode: true, alternate_screen: cfg.alternate_screen, hide_cursor: true, mouse_capture: cfg.mouse_capture, bracketed_paste: cfg.bracketed_paste, focus_events: cfg.focus_events, enhanced_keyboard: cfg.enhanced_keyboard }
 }
 
-fn apply_hardware_cursor(term: mut terminal.Terminal, target: geometry.Position?, cursor_visible: mut bool) -> Result<(), error.ConsoleError> {
+fn apply_hardware_cursor(term: mut terminal.Terminal, target: geometry.Position?, cursor_visible: mut bool) -> Result<(), error.TerminalError> {
     match target {
         Some(pos) => {
             cursor.move_to_pos(term, pos)?
@@ -83,7 +83,7 @@ fn is_left_click_pos(ev: event.Event) -> geometry.Position? {
 }
 
 // ---------- Session-based TUI Runtime (native-compiled MVU & Immediate modes) ----------
-pub fn begin(config: AppConfig = AppConfig {}) -> Result<Session, error.ConsoleError> {
+pub fn begin(config: AppConfig = AppConfig {}) -> Result<Session, error.TerminalError> {
     let term = terminal.open_with_config(to_terminal_config(config))?
     let sz = terminal.size(term)?
     let area = geometry.rect_from_size(sz)
@@ -109,7 +109,7 @@ pub fn new_frame(session: Session) -> Frame {
     return Frame { area: session.area, buffer: buffer.new_buffer(session.area), cursor: none }
 }
 
-pub fn render_tree<Msg>(session: mut Session, tree: widget.Node<Msg>) -> Result<widget.RenderResult, error.ConsoleError> {
+pub fn render_tree<Msg>(session: mut Session, tree: widget.Node<Msg>) -> Result<widget.RenderResult, error.TerminalError> {
     let mut curr = session.curr
     let mut t = session.term
     let mut vis = session.cursor_visible
@@ -130,7 +130,7 @@ pub fn render_tree<Msg>(session: mut Session, tree: widget.Node<Msg>) -> Result<
     return Ok(rr)
 }
 
-pub fn render_frame(session: mut Session, frame: Frame) -> Result<(), error.ConsoleError> {
+pub fn render_frame(session: mut Session, frame: Frame) -> Result<(), error.TerminalError> {
     let mut t = session.term
     let mut vis = session.cursor_visible
 
@@ -147,7 +147,7 @@ pub fn render_frame(session: mut Session, frame: Frame) -> Result<(), error.Cons
     return Ok(())
 }
 
-pub fn next_event(session: mut Session) -> Result<event.Event?, error.ConsoleError> {
+pub fn next_event(session: mut Session) -> Result<event.Event?, error.TerminalError> {
     let mut t = session.term
     let polled = event.poll(t, session.config.tick_rate_ms)?
     match polled {
@@ -190,13 +190,13 @@ pub fn dispatch_click<Msg>(session: Session, tree: widget.Node<Msg>, ev: event.E
 // `Frame`, `Node<Msg>`) and for package-module async poll frames with FFI calls.
 // Use `begin` / `defer end` / `render_tree` / `render_frame` / `next_event` / `dispatch_click`
 // for full native-compiled MVU and immediate-mode applications.
-pub extern fn run<State, Msg>(app: App<State, Msg>) -> Result<State, error.ConsoleError>
+pub extern fn run<State, Msg>(app: App<State, Msg>) -> Result<State, error.TerminalError>
 
-pub extern async fn run_async<State, Msg>(app: App<State, Msg>) -> Result<State, error.ConsoleError>
+pub extern async fn run_async<State, Msg>(app: App<State, Msg>) -> Result<State, error.TerminalError>
 
-pub extern fn run_immediate<State>(initial: State, config: AppConfig, draw: fn(State, Frame) -> Frame, on_event: fn(State, event.Event) -> Transition<State>) -> Result<State, error.ConsoleError>
+pub extern fn run_immediate<State>(initial: State, config: AppConfig, draw: fn(State, Frame) -> Frame, on_event: fn(State, event.Event) -> Transition<State>) -> Result<State, error.TerminalError>
 
-pub extern async fn run_immediate_async<State>(initial: State, config: AppConfig, draw: fn(State, Frame) -> Frame, on_event: fn(State, event.Event) -> Transition<State>) -> Result<State, error.ConsoleError>
+pub extern async fn run_immediate_async<State>(initial: State, config: AppConfig, draw: fn(State, Frame) -> Frame, on_event: fn(State, event.Event) -> Transition<State>) -> Result<State, error.TerminalError>
 
 enum CounterMsg {
     Inc

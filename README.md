@@ -114,7 +114,7 @@ Avocet 표준 라이브러리(`std.io`)는 기본적인 표준 입출력(`print`
 `avocet-terminal`은 [Avocet 언어 명세](docs/avocet-spec.md)의 관용구와 제약 사항을 준수하여 설계합니다.
 
 - **안전한 터미널 복원 (`defer`)**: 예외가 없는 언어 환경에서 `?` 에러 전파나 조기 `return`이 발생하더라도 `defer`를 통해 Raw 모드 해제, 대체 화면 종료, 마우스 캡처 해제, 커서 표시 복원이 항상 보장되도록 설계합니다.
-- **명시적 에러 모델 (`Result<T, ConsoleError>`)**: TTY 부재, 권한 부족, 인코딩 오류, 클립보드 접근 실패 등 모든 실패 가능 연산은 `Result`와 소진형 `match`로 처리합니다.
+- **명시적 에러 모델 (`Result<T, TerminalError>`)**: TTY 부재, 권한 부족, 인코딩 오류, 클립보드 접근 실패 등 모든 실패 가능 연산은 `Result`와 소진형 `match`로 처리합니다.
 - **계약 기반 불변식 (`requires`, `invariant`)**: `Rect`, `Size`, 셀 버퍼 인덱스, 색상 값 등 핵심 타입에 불변식과 사전 조건을 명시하여 잘못된 화면 좌표 접근을 방지합니다.
 - **Zero-Cost C FFI 및 경량 플랫폼 심(Shim)**: C 헤더 직접 투영(`use c`)과 `ffi { ... }` 블록을 사용하되, 현재 Avocet C FFI 코드젠 제약(가변 인자 함수, 값 전달 C 구조체, Avocet 리스트 직접 전달 미지원)에 해당하는 OS API(`ioctl`, Win32 `COORD` 등)는 최소한의 플랫폼 C 심으로 안전하게 감쌉니다.
 - **구조적 동시성 (`task.scope`)**: 입력 대기, 타이머 틱(Tick), 백그라운드 비동기 작업을 `task.scope` 내에서 실행하여 고아 태스크 없이 깔끔한 종료와 취소를 보장합니다.
@@ -134,7 +134,7 @@ use avocet_terminal.event as event
 use avocet_terminal.style as style
 use avocet_terminal.terminal as terminal
 
-fn run_demo() -> Result<(), error.ConsoleError> {
+fn run_demo() -> Result<(), error.TerminalError> {
     let mut term = terminal.enter_raw()?
     defer terminal.restore(term)
 
@@ -183,7 +183,7 @@ pub fn main() -> i32 {
     match run_demo() {
         Ok(_) => return 0
         Err(err) => {
-            std.io.eprintln("console error: {err}")
+            std.io.eprintln("terminal error: {err}")
             return 1
         }
     }
@@ -249,7 +249,7 @@ avocet-terminal/
 │   └── build.bat            # Windows DLL 빌드 스크립트
 └── src/
     ├── lib.avo              # 패키지 진입점 및 핵심 타입 재노출
-    ├── error.avo            # ConsoleError 및 결과 타입 정의
+    ├── error.avo            # TerminalError 및 결과 타입 정의
     ├── geometry.avo         # Position, Size, Rect, Padding, Margin, Alignment
     ├── style.avo            # Color, Modifiers, Style, StyledText
     ├── cursor.avo           # 커서 제어 및 모양 정의

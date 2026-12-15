@@ -1,5 +1,5 @@
 // Error types for avocet-terminal.
-pub enum ConsoleErrorKind {
+pub enum TerminalErrorKind {
     Io
     NotATty
     Unsupported
@@ -12,8 +12,8 @@ pub enum ConsoleErrorKind {
     Other
 }
 
-pub struct ConsoleError {
-    pub kind: ConsoleErrorKind
+pub struct TerminalError {
+    pub kind: TerminalErrorKind
     pub message: str
 }
 
@@ -21,64 +21,64 @@ pub trait Display {
     fn show(self) -> str
 }
 
-impl Display for ConsoleError {
+impl Display for TerminalError {
     fn show(self) -> str {
         return self.message
     }
 }
 
-pub fn new(kind: ConsoleErrorKind, message: str) -> ConsoleError {
-    return ConsoleError { kind: kind, message: message }
+pub fn new(kind: TerminalErrorKind, message: str) -> TerminalError {
+    return TerminalError { kind: kind, message: message }
 }
 
-pub fn io(message: str) -> ConsoleError {
-    return ConsoleError { kind: ConsoleErrorKind.Io, message: message }
+pub fn io(message: str) -> TerminalError {
+    return TerminalError { kind: TerminalErrorKind.Io, message: message }
 }
 
-pub fn not_a_tty(message: str) -> ConsoleError {
-    return ConsoleError { kind: ConsoleErrorKind.NotATty, message: message }
+pub fn not_a_tty(message: str) -> TerminalError {
+    return TerminalError { kind: TerminalErrorKind.NotATty, message: message }
 }
 
-pub fn unsupported(message: str) -> ConsoleError {
-    return ConsoleError { kind: ConsoleErrorKind.Unsupported, message: message }
+pub fn unsupported(message: str) -> TerminalError {
+    return TerminalError { kind: TerminalErrorKind.Unsupported, message: message }
 }
 
-pub fn invalid_argument(message: str) -> ConsoleError {
-    return ConsoleError { kind: ConsoleErrorKind.InvalidArgument, message: message }
+pub fn invalid_argument(message: str) -> TerminalError {
+    return TerminalError { kind: TerminalErrorKind.InvalidArgument, message: message }
 }
 
-pub fn invalid_encoding(message: str) -> ConsoleError {
-    return ConsoleError { kind: ConsoleErrorKind.InvalidEncoding, message: message }
+pub fn invalid_encoding(message: str) -> TerminalError {
+    return TerminalError { kind: TerminalErrorKind.InvalidEncoding, message: message }
 }
 
-pub fn clipboard_unavailable(message: str) -> ConsoleError {
-    return ConsoleError { kind: ConsoleErrorKind.ClipboardUnavailable, message: message }
+pub fn clipboard_unavailable(message: str) -> TerminalError {
+    return TerminalError { kind: TerminalErrorKind.ClipboardUnavailable, message: message }
 }
 
-pub fn platform(message: str) -> ConsoleError {
-    return ConsoleError { kind: ConsoleErrorKind.Platform, message: message }
+pub fn platform(message: str) -> TerminalError {
+    return TerminalError { kind: TerminalErrorKind.Platform, message: message }
 }
 
-pub fn interrupted(message: str) -> ConsoleError {
-    return ConsoleError { kind: ConsoleErrorKind.Interrupted, message: message }
+pub fn interrupted(message: str) -> TerminalError {
+    return TerminalError { kind: TerminalErrorKind.Interrupted, message: message }
 }
 
-pub fn timed_out(message: str) -> ConsoleError {
-    return ConsoleError { kind: ConsoleErrorKind.TimedOut, message: message }
+pub fn timed_out(message: str) -> TerminalError {
+    return TerminalError { kind: TerminalErrorKind.TimedOut, message: message }
 }
 
 test "error constructors and Display" {
     let err = not_a_tty("stdout is not a TTY")
     assert "{err}" == "stdout is not a TTY"
     assert match err.kind {
-        ConsoleErrorKind.NotATty => true
+        TerminalErrorKind.NotATty => true
         _ => false
     }
 
     let io_err = io("write failed")
     assert io_err.message == "write failed"
     assert match io_err.kind {
-        ConsoleErrorKind.Io => true
+        TerminalErrorKind.Io => true
         _ => false
     }
 }

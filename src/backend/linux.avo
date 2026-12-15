@@ -21,21 +21,21 @@ pub struct LinuxTerminalState {
 
 pub extern fn is_tty(fd: i32) -> bool
 
-pub extern fn enter_raw(stdin_fd: i32, stdout_fd: i32) -> Result<LinuxTerminalState, error.ConsoleError>
+pub extern fn enter_raw(stdin_fd: i32, stdout_fd: i32) -> Result<LinuxTerminalState, error.TerminalError>
 
 pub extern fn restore(state: mut LinuxTerminalState)
 
-pub extern fn set_enhanced_keyboard(state: mut LinuxTerminalState, enabled: bool) -> Result<(), error.ConsoleError>
+pub extern fn set_enhanced_keyboard(state: mut LinuxTerminalState, enabled: bool) -> Result<(), error.TerminalError>
 
-pub extern fn query_size(stdout_fd: i32) -> Result<geometry.Size, error.ConsoleError>
+pub extern fn query_size(stdout_fd: i32) -> Result<geometry.Size, error.TerminalError>
 
-pub extern fn write_all(stdout_fd: i32, bytes: [u8]) -> Result<(), error.ConsoleError>
+pub extern fn write_all(stdout_fd: i32, bytes: [u8]) -> Result<(), error.TerminalError>
 
-pub extern fn poll_event(state: mut LinuxTerminalState, timeout_ms: i64) -> Result<event.Event?, error.ConsoleError>
+pub extern fn poll_event(state: mut LinuxTerminalState, timeout_ms: i64) -> Result<event.Event?, error.TerminalError>
     requires timeout_ms >= 0
 
-pub extern fn clipboard_get(target: clipboard.ClipboardTarget) -> Result<str, error.ConsoleError>
+pub extern fn clipboard_get(target: clipboard.ClipboardTarget) -> Result<str, error.TerminalError>
 
-pub extern fn clipboard_set(text: str, target: clipboard.ClipboardTarget) -> Result<(), error.ConsoleError>
+pub extern fn clipboard_set(text: str, target: clipboard.ClipboardTarget) -> Result<(), error.TerminalError>
 
-pub extern fn clipboard_clear(target: clipboard.ClipboardTarget) -> Result<(), error.ConsoleError>
+pub extern fn clipboard_clear(target: clipboard.ClipboardTarget) -> Result<(), error.TerminalError>

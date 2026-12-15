@@ -36,7 +36,7 @@ avocet-terminal = { path = "../avocet-terminal" }
 패키지 이름의 하이픈(`-`)은 Avocet 모듈 경로에서 밑줄(`_`)로 정규화됩니다.
 
 ```avocet
-use avocet_terminal as console
+use avocet_terminal as terminal_lib
 use avocet_terminal.error as error
 use avocet_terminal.geometry as geometry
 use avocet_terminal.style as style
@@ -59,7 +59,7 @@ use avocet_terminal.event as event
 use avocet_terminal.style as style
 use avocet_terminal.terminal as terminal
 
-fn run() -> Result<(), error.ConsoleError> {
+fn run() -> Result<(), error.TerminalError> {
     let mut term = terminal.enter_raw()?
     defer terminal.restore(term) // 에러 반환·조기 종료 시에도 터미널 상태 자동 복원
 
@@ -138,7 +138,7 @@ fn view(count: i64) -> ui.Node<Msg> {
     )
 }
 
-fn run() -> Result<(), error.ConsoleError> {
+fn run() -> Result<(), error.TerminalError> {
     let mut sess = app.begin(app.AppConfig {})?
     defer app.end(sess)
 
@@ -192,7 +192,7 @@ fn run() -> Result<(), error.ConsoleError> {
 | 모듈 경로 | 역할 |
 | :--- | :--- |
 | `avocet_terminal` | 패키지 버전(`VERSION`, `version`) 및 실행 플랫폼 조회(`active_platform`) |
-| `avocet_terminal.error` | `ConsoleError`, `ConsoleErrorKind`, `Display` 트레이트 및 에러 생성자 |
+| `avocet_terminal.error` | `TerminalError`, `TerminalErrorKind`, `Display` 트레이트 및 에러 생성자 |
 | `avocet_terminal.geometry` | `Position`, `Size`, `Rect`, `Padding`, `Margin`, `Alignment` 및 사각형 연산 |
 | `avocet_terminal.style` | 16색/256색/TrueColor, 텍스트 속성(`Modifiers`), `Style`, Hex·ANSI 변환 및 제거 |
 | `avocet_terminal.terminal` | Raw/Cooked 모드, `defer` 복원, 대체 화면, 크기 조회, 화면 지우기/스크롤, 텍스트·바이트 I/O |
@@ -218,17 +218,17 @@ fn run() -> Result<(), error.ConsoleError> {
 
 ### 3.2. `avocet_terminal.error`
 
-모든 실패 가능한 터미널·이벤트·클립보드 API는 `Result<T, error.ConsoleError>`를 반환합니다. `ConsoleError`는 `Display`를 구현하므로 `"{err}"`로 바로 포매팅할 수 있습니다.
+모든 실패 가능한 터미널·이벤트·클립보드 API는 `Result<T, error.TerminalError>`를 반환합니다. `TerminalError`는 `Display`를 구현하므로 `"{err}"`로 바로 포매팅할 수 있습니다.
 
 #### 타입
 
-- `pub enum ConsoleErrorKind`: `Io`, `NotATty`, `Unsupported`, `InvalidArgument`, `InvalidEncoding`, `ClipboardUnavailable`, `Platform`, `Interrupted`, `TimedOut`, `Other`
-- `pub struct ConsoleError`: `pub kind: ConsoleErrorKind`, `pub message: str`
+- `pub enum TerminalErrorKind`: `Io`, `NotATty`, `Unsupported`, `InvalidArgument`, `InvalidEncoding`, `ClipboardUnavailable`, `Platform`, `Interrupted`, `TimedOut`, `Other`
+- `pub struct TerminalError`: `pub kind: TerminalErrorKind`, `pub message: str`
 - `pub trait Display { fn show(self) -> str }`
 
 #### 생성자 함수
 
-- `new(kind: ConsoleErrorKind, message: str) -> ConsoleError`
+- `new(kind: TerminalErrorKind, message: str) -> TerminalError`
 - `io(message: str)` / `not_a_tty(message: str)` / `unsupported(message: str)` / `invalid_argument(message: str)` / `invalid_encoding(message: str)` / `clipboard_unavailable(message: str)` / `platform(message: str)` / `interrupted(message: str)` / `timed_out(message: str)`
 
 ---
@@ -309,16 +309,16 @@ fn run() -> Result<(), error.ConsoleError> {
 - `is_tty() -> bool` (`is_stdin_tty() and is_stdout_tty()`)
 - `is_stdin_tty() -> bool` / `is_stdout_tty() -> bool` / `is_stderr_tty() -> bool`
 - `capabilities() -> Capabilities`
-- `open() -> Result<Terminal, ConsoleError>` — Cooked 모드로 세션 열기(비-TTY에서도 출력 버퍼 사용 가능)
-- `enter_raw() -> Result<Terminal, ConsoleError>` — Raw 모드로 세션 열기(비-TTY면 `NotATty` 반환)
-- `open_with_config(config: TerminalConfig) -> Result<Terminal, ConsoleError>` — 설정된 모드·화면 옵션을 한 번에 활성화
-- `set_mode(term: mut Terminal, mode: TerminalMode) -> Result<(), ConsoleError>`
+- `open() -> Result<Terminal, TerminalError>` — Cooked 모드로 세션 열기(비-TTY에서도 출력 버퍼 사용 가능)
+- `enter_raw() -> Result<Terminal, TerminalError>` — Raw 모드로 세션 열기(비-TTY면 `NotATty` 반환)
+- `open_with_config(config: TerminalConfig) -> Result<Terminal, TerminalError>` — 설정된 모드·화면 옵션을 한 번에 활성화
+- `set_mode(term: mut Terminal, mode: TerminalMode) -> Result<(), TerminalError>`
 - `restore(term: mut Terminal)` — 멱등(idempotent) 복원. 보류된 출력을 플러시하고 확장 키보드·포커스·Paste·마우스·커서 숨김·대체 화면·SGR·Raw 모드를 모두 원복합니다. **`defer terminal.restore(term)`와 반드시 함께 사용하세요.**
 - `handle_id(term: Terminal) -> i64` — 내부 세션 ID 조회
 
 #### 화면 크기 및 모드 토글
 
-- `size(term: Terminal) -> Result<geometry.Size, ConsoleError>`
+- `size(term: Terminal) -> Result<geometry.Size, TerminalError>`
 - `enter_alternate_screen(term: mut Terminal)` / `leave_alternate_screen(term: mut Terminal)`
 - `enable_mouse(term: mut Terminal)` / `disable_mouse(term: mut Terminal)` — SGR 1006 마우스 추적
 - `enable_bracketed_paste(term: mut Terminal)` / `disable_bracketed_paste(term: mut Terminal)`
@@ -332,7 +332,7 @@ fn run() -> Result<(), error.ConsoleError> {
 
 - 스타일 제어: `set_style(term, s)`, `reset_style(term)`, `set_fg(term, color)`, `set_bg(term, color)`
 - 출력: `write_text(term, text)`, `write_line(term, text)` (Raw 모드에서는 `\r\n`), `write_styled(term, text, s)`, `write_styled_text(term, item)`, `write_bytes(term, bytes: [u8])`, `flush(term)`
-- 기본 동기 입력(자동 플러시 포함): `read_char(term) -> Result<str?, ConsoleError>`, `read_line(term) -> Result<str?, ConsoleError>`, `read_password(term, prompt: str = "") -> Result<str?, ConsoleError>` (에코 비활성화)
+- 기본 동기 입력(자동 플러시 포함): `read_char(term) -> Result<str?, TerminalError>`, `read_line(term) -> Result<str?, TerminalError>`, `read_password(term, prompt: str = "") -> Result<str?, TerminalError>` (에코 비활성화)
 - 화면/줄 지우기 및 스크롤:
   - `clear(term, mode: ClearMode)` / `clear_line(term, mode: LineClearMode)`
   - `set_scroll_region(term, top: i64, bottom: i64)` (`requires top >= 0 and bottom >= top`) / `reset_scroll_region(term)`
@@ -353,7 +353,7 @@ fn run() -> Result<(), error.ConsoleError> {
 - 절대 이동: `move_to(term, col, row)`, `move_to_pos(term, pos)`, `move_to_column(term, col)`, `move_to_row(term, row)`
 - 상대 이동: `move_up(term, rows)`, `move_down(term, rows)`, `move_left(term, cols)`, `move_right(term, cols)`, `move_to_next_line(term, lines)`, `move_to_prev_line(term, lines)`
 - 표시·모양·저장: `show(term)`, `hide(term)`, `set_shape(term, shape)`, `save(term)`, `restore(term)`
-- 조회: `position(term) -> Result<geometry.Position, ConsoleError>`, `state(term) -> Result<CursorState, ConsoleError>`
+- 조회: `position(term) -> Result<geometry.Position, TerminalError>`, `state(term) -> Result<CursorState, TerminalError>`
 
 ---
 
@@ -374,9 +374,9 @@ fn run() -> Result<(), error.ConsoleError> {
 
 #### 함수
 
-- `read(term: mut Terminal) -> Result<Event, ConsoleError>` — 다음 이벤트가 도착할 때까지 블로킹 대기
-- `try_read(term: mut Terminal) -> Result<Event?, ConsoleError>` — 논블로킹 즉시 확인(`timeout_ms = 0`)
-- `poll(term: mut Terminal, timeout_ms: i64) -> Result<Event?, ConsoleError>` (`requires timeout_ms >= 0`) — 지정 시간 내 이벤트 대기, 타임아웃 시 `Ok(none)`
+- `read(term: mut Terminal) -> Result<Event, TerminalError>` — 다음 이벤트가 도착할 때까지 블로킹 대기
+- `try_read(term: mut Terminal) -> Result<Event?, TerminalError>` — 논블로킹 즉시 확인(`timeout_ms = 0`)
+- `poll(term: mut Terminal, timeout_ms: i64) -> Result<Event?, TerminalError>` (`requires timeout_ms >= 0`) — 지정 시간 내 이벤트 대기, 타임아웃 시 `Ok(none)`
 - 좌/우 수식 키 및 단축키 판별:
   - `has_left_ctrl(m)`, `has_right_ctrl(m)`, `has_left_shift(m)`, `has_right_shift(m)`, `has_left_alt(m)`, `has_right_alt(m)`, `has_left_meta(m)`, `has_right_meta(m)`
   - `is_ctrl_c(ev: Event) -> bool`
@@ -400,11 +400,11 @@ fn run() -> Result<(), error.ConsoleError> {
 #### 함수
 
 - `capabilities() -> ClipboardCapabilities`
-- `get_text(target: ClipboardTarget = ClipboardTarget.Clipboard) -> Result<str, ConsoleError>`
-- `set_text(text: str, target: ClipboardTarget = ClipboardTarget.Clipboard) -> Result<(), ConsoleError>`
-- `clear(target: ClipboardTarget = ClipboardTarget.Clipboard) -> Result<(), ConsoleError>`
-- `set_text_osc52(term: mut Terminal, text: str, target: ClipboardTarget = ClipboardTarget.Clipboard) -> Result<(), ConsoleError>` — SSH·원격 터미널에서도 동작하는 OSC 52 복사
-- `get_text_osc52(term: mut Terminal, timeout_ms: i64 = 500, target: ClipboardTarget = ClipboardTarget.Clipboard) -> Result<str, ConsoleError>` (`requires timeout_ms >= 0`)
+- `get_text(target: ClipboardTarget = ClipboardTarget.Clipboard) -> Result<str, TerminalError>`
+- `set_text(text: str, target: ClipboardTarget = ClipboardTarget.Clipboard) -> Result<(), TerminalError>`
+- `clear(target: ClipboardTarget = ClipboardTarget.Clipboard) -> Result<(), TerminalError>`
+- `set_text_osc52(term: mut Terminal, text: str, target: ClipboardTarget = ClipboardTarget.Clipboard) -> Result<(), TerminalError>` — SSH·원격 터미널에서도 동작하는 OSC 52 복사
+- `get_text_osc52(term: mut Terminal, timeout_ms: i64 = 500, target: ClipboardTarget = ClipboardTarget.Clipboard) -> Result<str, TerminalError>` (`requires timeout_ms >= 0`)
 
 ---
 
@@ -455,8 +455,8 @@ fn run() -> Result<(), error.ConsoleError> {
 - `write_text(buf, col, row, text, max_width) -> i64` / `write_styled(buf, col, row, text, s, max_width) -> i64` — 실제 출력된 표시 폭 반환(전각 문자 후속 셀·고아 셀 자동 정리 및 결합 문자 병합 포함)
 - `fill_rect(buf: mut Buffer, area: geometry.Rect, symbol: str, s: style.Style)`
 - `diff(previous: Buffer, current: Buffer) -> [CellDiff]` — 변경된 비-`skip` 셀만 추출
-- `render_diff(term: mut Terminal, diffs: [CellDiff]) -> Result<(), ConsoleError>` — 연속 셀의 중복 커서 이동·중복 SGR을 생략하고 DEC Mode 2026 동기화 업데이트로 플러시
-- `render_full(term: mut Terminal, buf: Buffer) -> Result<(), ConsoleError>`
+- `render_diff(term: mut Terminal, diffs: [CellDiff]) -> Result<(), TerminalError>` — 연속 셀의 중복 커서 이동·중복 SGR을 생략하고 DEC Mode 2026 동기화 업데이트로 플러시
+- `render_full(term: mut Terminal, buf: Buffer) -> Result<(), TerminalError>`
 
 ---
 
@@ -515,13 +515,13 @@ fn run() -> Result<(), error.ConsoleError> {
 
 #### 세션 런타임 함수 (권장, 네이티브 완전 지원)
 
-- `begin(config: AppConfig = AppConfig {}) -> Result<Session, ConsoleError>`
+- `begin(config: AppConfig = AppConfig {}) -> Result<Session, TerminalError>`
 - `end(session: mut Session)` — `defer app.end(sess)`로 터미널 완전 복원
 - `area(session: Session) -> geometry.Rect` / `last_diff_count(session: Session) -> i64`
 - `new_frame(session: Session) -> Frame` — 즉시 모드 렌더링용 빈 프레임 생성
-- `render_tree<Msg>(session: mut Session, tree: widget.Node<Msg>) -> Result<widget.RenderResult, ConsoleError>` — MVU 트리 렌더 + 차분 출력 + 하드웨어 커서 자동 배치
-- `render_frame(session: mut Session, frame: Frame) -> Result<(), ConsoleError>` — 즉시 모드 프레임 차분 출력 + 하드웨어 커서 배치
-- `next_event(session: mut Session) -> Result<event.Event?, ConsoleError>` — `tick_rate_ms` 폴링 및 `Event.Resize` 발생 시 내부 버퍼 자동 리사이즈
+- `render_tree<Msg>(session: mut Session, tree: widget.Node<Msg>) -> Result<widget.RenderResult, TerminalError>` — MVU 트리 렌더 + 차분 출력 + 하드웨어 커서 자동 배치
+- `render_frame(session: mut Session, frame: Frame) -> Result<(), TerminalError>` — 즉시 모드 프레임 차분 출력 + 하드웨어 커서 배치
+- `next_event(session: mut Session) -> Result<event.Event?, TerminalError>` — `tick_rate_ms` 폴링 및 `Event.Resize` 발생 시 내부 버퍼 자동 리사이즈
 - `dispatch_click<Msg>(session: Session, tree: widget.Node<Msg>, ev: event.Event) -> Msg?` — 좌클릭 이벤트를 선언적 위젯의 `Msg`로 변환
 
 #### 즉시 모드(Immediate Mode) 예시

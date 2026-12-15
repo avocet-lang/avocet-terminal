@@ -9,11 +9,16 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef _MSC_VER
+#define AT_THREAD_LOCAL __declspec(thread)
+#else
+#define AT_THREAD_LOCAL _Thread_local
+#endif
+
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
-#define AC_EXPORT __declspec(dllexport)
-#define AC_THREAD_LOCAL __declspec(thread)
+#define AT_EXPORT __declspec(dllexport)
 #else
 #include <errno.h>
 #include <fcntl.h>
@@ -24,125 +29,124 @@
 #include <termios.h>
 #include <time.h>
 #include <unistd.h>
-#define AC_EXPORT __attribute__((visibility("default")))
-#define AC_THREAD_LOCAL _Thread_local
+#define AT_EXPORT __attribute__((visibility("default")))
 #endif
 
-// Error kind constants matching src/error.avo ConsoleErrorKind
+// Error kind constants matching src/error.avo TerminalErrorKind
 enum {
-    AC_ERR_NONE = 0,
-    AC_ERR_IO = 1,
-    AC_ERR_NOT_A_TTY = 2,
-    AC_ERR_UNSUPPORTED = 3,
-    AC_ERR_INVALID_ARGUMENT = 4,
-    AC_ERR_INVALID_ENCODING = 5,
-    AC_ERR_CLIPBOARD_UNAVAILABLE = 6,
-    AC_ERR_PLATFORM = 7,
-    AC_ERR_INTERRUPTED = 8,
-    AC_ERR_TIMED_OUT = 9
+    AT_ERR_NONE = 0,
+    AT_ERR_IO = 1,
+    AT_ERR_NOT_A_TTY = 2,
+    AT_ERR_UNSUPPORTED = 3,
+    AT_ERR_INVALID_ARGUMENT = 4,
+    AT_ERR_INVALID_ENCODING = 5,
+    AT_ERR_CLIPBOARD_UNAVAILABLE = 6,
+    AT_ERR_PLATFORM = 7,
+    AT_ERR_INTERRUPTED = 8,
+    AT_ERR_TIMED_OUT = 9
 };
 
 // Event kind constants
 enum {
-    AC_EV_NONE = 0,
-    AC_EV_KEY = 1,
-    AC_EV_MOUSE = 2,
-    AC_EV_RESIZE = 3,
-    AC_EV_FOCUS_GAINED = 4,
-    AC_EV_FOCUS_LOST = 5,
-    AC_EV_PASTE = 6
+    AT_EV_NONE = 0,
+    AT_EV_KEY = 1,
+    AT_EV_MOUSE = 2,
+    AT_EV_RESIZE = 3,
+    AT_EV_FOCUS_GAINED = 4,
+    AT_EV_FOCUS_LOST = 5,
+    AT_EV_PASTE = 6
 };
 
 // KeyCode tag constants
 enum {
-    AC_KEY_CHAR = 1,
-    AC_KEY_MODIFIER = 2,
-    AC_KEY_ENTER = 3,
-    AC_KEY_TAB = 4,
-    AC_KEY_BACKTAB = 5,
-    AC_KEY_ESC = 6,
-    AC_KEY_BACKSPACE = 7,
-    AC_KEY_DELETE = 8,
-    AC_KEY_INSERT = 9,
-    AC_KEY_HOME = 10,
-    AC_KEY_END = 11,
-    AC_KEY_PAGE_UP = 12,
-    AC_KEY_PAGE_DOWN = 13,
-    AC_KEY_UP = 14,
-    AC_KEY_DOWN = 15,
-    AC_KEY_LEFT = 16,
-    AC_KEY_RIGHT = 17,
-    AC_KEY_CAPS_LOCK = 18,
-    AC_KEY_NUM_LOCK = 19,
-    AC_KEY_SCROLL_LOCK = 20,
-    AC_KEY_PRINT_SCREEN = 21,
-    AC_KEY_PAUSE = 22,
-    AC_KEY_MENU = 23,
-    AC_KEY_FUNCTION = 24,
-    AC_KEY_NULL = 25,
-    AC_KEY_UNKNOWN = 26
+    AT_KEY_CHAR = 1,
+    AT_KEY_MODIFIER = 2,
+    AT_KEY_ENTER = 3,
+    AT_KEY_TAB = 4,
+    AT_KEY_BACKTAB = 5,
+    AT_KEY_ESC = 6,
+    AT_KEY_BACKSPACE = 7,
+    AT_KEY_DELETE = 8,
+    AT_KEY_INSERT = 9,
+    AT_KEY_HOME = 10,
+    AT_KEY_END = 11,
+    AT_KEY_PAGE_UP = 12,
+    AT_KEY_PAGE_DOWN = 13,
+    AT_KEY_UP = 14,
+    AT_KEY_DOWN = 15,
+    AT_KEY_LEFT = 16,
+    AT_KEY_RIGHT = 17,
+    AT_KEY_CAPS_LOCK = 18,
+    AT_KEY_NUM_LOCK = 19,
+    AT_KEY_SCROLL_LOCK = 20,
+    AT_KEY_PRINT_SCREEN = 21,
+    AT_KEY_PAUSE = 22,
+    AT_KEY_MENU = 23,
+    AT_KEY_FUNCTION = 24,
+    AT_KEY_NULL = 25,
+    AT_KEY_UNKNOWN = 26
 };
 
 // ModifierKey constants
 enum {
-    AC_MODKEY_LEFT_SHIFT = 1,
-    AC_MODKEY_RIGHT_SHIFT = 2,
-    AC_MODKEY_LEFT_CTRL = 3,
-    AC_MODKEY_RIGHT_CTRL = 4,
-    AC_MODKEY_LEFT_ALT = 5,
-    AC_MODKEY_RIGHT_ALT = 6,
-    AC_MODKEY_LEFT_META = 7,
-    AC_MODKEY_RIGHT_META = 8
+    AT_MODKEY_LEFT_SHIFT = 1,
+    AT_MODKEY_RIGHT_SHIFT = 2,
+    AT_MODKEY_LEFT_CTRL = 3,
+    AT_MODKEY_RIGHT_CTRL = 4,
+    AT_MODKEY_LEFT_ALT = 5,
+    AT_MODKEY_RIGHT_ALT = 6,
+    AT_MODKEY_LEFT_META = 7,
+    AT_MODKEY_RIGHT_META = 8
 };
 
 // ModifierSide constants
 enum {
-    AC_SIDE_UNPRESSED = 0,
-    AC_SIDE_LEFT = 1,
-    AC_SIDE_RIGHT = 2,
-    AC_SIDE_BOTH = 3,
-    AC_SIDE_UNKNOWN = 4
+    AT_SIDE_UNPRESSED = 0,
+    AT_SIDE_LEFT = 1,
+    AT_SIDE_RIGHT = 2,
+    AT_SIDE_BOTH = 3,
+    AT_SIDE_UNKNOWN = 4
 };
 
 // KeyEventKind constants
 enum {
-    AC_KEY_PRESS = 1,
-    AC_KEY_REPEAT = 2,
-    AC_KEY_RELEASE = 3
+    AT_KEY_PRESS = 1,
+    AT_KEY_REPEAT = 2,
+    AT_KEY_RELEASE = 3
 };
 
 // MouseEventKind constants
 enum {
-    AC_MOUSE_DOWN = 1,
-    AC_MOUSE_UP = 2,
-    AC_MOUSE_DRAG = 3,
-    AC_MOUSE_MOVE = 4,
-    AC_MOUSE_SCROLL_UP = 5,
-    AC_MOUSE_SCROLL_DOWN = 6,
-    AC_MOUSE_SCROLL_LEFT = 7,
-    AC_MOUSE_SCROLL_RIGHT = 8
+    AT_MOUSE_DOWN = 1,
+    AT_MOUSE_UP = 2,
+    AT_MOUSE_DRAG = 3,
+    AT_MOUSE_MOVE = 4,
+    AT_MOUSE_SCROLL_UP = 5,
+    AT_MOUSE_SCROLL_DOWN = 6,
+    AT_MOUSE_SCROLL_LEFT = 7,
+    AT_MOUSE_SCROLL_RIGHT = 8
 };
 
 // MouseButton constants
 enum {
-    AC_BTN_LEFT = 1,
-    AC_BTN_MIDDLE = 2,
-    AC_BTN_RIGHT = 3,
-    AC_BTN_BACK = 4,
-    AC_BTN_FORWARD = 5
+    AT_BTN_LEFT = 1,
+    AT_BTN_MIDDLE = 2,
+    AT_BTN_RIGHT = 3,
+    AT_BTN_BACK = 4,
+    AT_BTN_FORWARD = 5
 };
 
 // ClipboardBackend constants
 enum {
-    AC_CLIP_UNAVAILABLE = 0,
-    AC_CLIP_WIN32 = 1,
-    AC_CLIP_WAYLAND = 2,
-    AC_CLIP_X11 = 3,
-    AC_CLIP_OSC52 = 4
+    AT_CLIP_UNAVAILABLE = 0,
+    AT_CLIP_WIN32 = 1,
+    AT_CLIP_WAYLAND = 2,
+    AT_CLIP_X11 = 3,
+    AT_CLIP_OSC52 = 4
 };
 
-#define AC_MAX_HANDLES 64
-#define AC_INIT_BUF_CAP 4096
+#define AT_MAX_HANDLES 64
+#define AT_INIT_BUF_CAP 4096
 
 typedef struct {
     int32_t kind;
@@ -159,7 +163,7 @@ typedef struct {
     int32_t col;
     int32_t row;
     int32_t click_count;
-} AcEventData;
+} AtEventData;
 
 typedef struct {
     int32_t in_use;
@@ -215,27 +219,27 @@ typedef struct {
     struct termios orig_termios;
     int32_t has_orig_termios;
 #endif
-} AcSession;
+} AtSession;
 
-static AcSession g_sessions[AC_MAX_HANDLES];
+static AtSession g_sessions[AT_MAX_HANDLES];
 
-static AC_THREAD_LOCAL int32_t g_last_err_kind = AC_ERR_NONE;
-static AC_THREAD_LOCAL char g_last_err_msg[512];
-static AC_THREAD_LOCAL char *g_read_buf = NULL;
-static AC_THREAD_LOCAL size_t g_read_cap = 0;
+static AT_THREAD_LOCAL int32_t g_last_err_kind = AT_ERR_NONE;
+static AT_THREAD_LOCAL char g_last_err_msg[512];
+static AT_THREAD_LOCAL char *g_read_buf = NULL;
+static AT_THREAD_LOCAL size_t g_read_cap = 0;
 
-static AC_THREAD_LOCAL AcEventData g_ev;
-static AC_THREAD_LOCAL char *g_ev_text = NULL;
-static AC_THREAD_LOCAL size_t g_ev_text_cap = 0;
+static AT_THREAD_LOCAL AtEventData g_ev;
+static AT_THREAD_LOCAL char *g_ev_text = NULL;
+static AT_THREAD_LOCAL size_t g_ev_text_cap = 0;
 
-static AC_THREAD_LOCAL char *g_clip_buf = NULL;
-static AC_THREAD_LOCAL size_t g_clip_cap = 0;
+static AT_THREAD_LOCAL char *g_clip_buf = NULL;
+static AT_THREAD_LOCAL size_t g_clip_cap = 0;
 
 #ifndef _WIN32
 static int g_sigwinch_pipe[2] = { -1, -1 };
 static int32_t g_sigwinch_installed = 0;
 
-static void ac_sigwinch_handler(int signo) {
+static void at_sigwinch_handler(int signo) {
     (void)signo;
     if (g_sigwinch_pipe[1] >= 0) {
         int saved = errno;
@@ -246,7 +250,7 @@ static void ac_sigwinch_handler(int signo) {
     }
 }
 
-static void ac_ensure_sigwinch_pipe(void) {
+static void at_ensure_sigwinch_pipe(void) {
     if (g_sigwinch_installed) {
         return;
     }
@@ -263,7 +267,7 @@ static void ac_ensure_sigwinch_pipe(void) {
         }
         struct sigaction sa;
         memset(&sa, 0, sizeof(sa));
-        sa.sa_handler = ac_sigwinch_handler;
+        sa.sa_handler = at_sigwinch_handler;
         sa.sa_flags = SA_RESTART;
         (void)sigaction(SIGWINCH, &sa, NULL);
         g_sigwinch_installed = 1;
@@ -271,7 +275,7 @@ static void ac_ensure_sigwinch_pipe(void) {
 }
 #endif
 
-static int64_t ac_monotonic_ms(void) {
+static int64_t at_monotonic_ms(void) {
 #ifdef _WIN32
     return (int64_t)GetTickCount64();
 #else
@@ -283,7 +287,7 @@ static int64_t ac_monotonic_ms(void) {
 #endif
 }
 
-static void ac_set_error(int32_t kind, const char *msg) {
+static void at_set_error(int32_t kind, const char *msg) {
     g_last_err_kind = kind;
     if (msg != NULL) {
         snprintf(g_last_err_msg, sizeof(g_last_err_msg), "%s", msg);
@@ -292,12 +296,12 @@ static void ac_set_error(int32_t kind, const char *msg) {
     }
 }
 
-static void ac_clear_error(void) {
-    g_last_err_kind = AC_ERR_NONE;
+static void at_clear_error(void) {
+    g_last_err_kind = AT_ERR_NONE;
     g_last_err_msg[0] = '\0';
 }
 
-static int32_t ac_ensure_buf(char **buf, size_t *cap, size_t needed) {
+static int32_t at_ensure_buf(char **buf, size_t *cap, size_t needed) {
     if (needed <= *cap && *buf != NULL) {
         return 0;
     }
@@ -307,21 +311,21 @@ static int32_t ac_ensure_buf(char **buf, size_t *cap, size_t needed) {
     }
     char *grown = (char *)realloc(*buf, next_cap);
     if (grown == NULL) {
-        ac_set_error(AC_ERR_IO, "out of memory growing buffer");
-        return -AC_ERR_IO;
+        at_set_error(AT_ERR_IO, "out of memory growing buffer");
+        return -AT_ERR_IO;
     }
     *buf = grown;
     *cap = next_cap;
     return 0;
 }
 
-static int32_t ac_ensure_read_buf(size_t needed) {
-    return ac_ensure_buf(&g_read_buf, &g_read_cap, needed);
+static int32_t at_ensure_read_buf(size_t needed) {
+    return at_ensure_buf(&g_read_buf, &g_read_cap, needed);
 }
 
-static int32_t ac_set_ev_text(const char *data, size_t len) {
-    if (ac_ensure_buf(&g_ev_text, &g_ev_text_cap, len + 1) != 0) {
-        return -AC_ERR_IO;
+static int32_t at_set_ev_text(const char *data, size_t len) {
+    if (at_ensure_buf(&g_ev_text, &g_ev_text_cap, len + 1) != 0) {
+        return -AT_ERR_IO;
     }
     if (len > 0) {
         memcpy(g_ev_text, data, len);
@@ -331,9 +335,9 @@ static int32_t ac_set_ev_text(const char *data, size_t len) {
 }
 
 #ifdef _WIN32
-static int32_t ac_set_clip_text(const char *data, size_t len) {
-    if (ac_ensure_buf(&g_clip_buf, &g_clip_cap, len + 1) != 0) {
-        return -AC_ERR_IO;
+static int32_t at_set_clip_text(const char *data, size_t len) {
+    if (at_ensure_buf(&g_clip_buf, &g_clip_cap, len + 1) != 0) {
+        return -AT_ERR_IO;
     }
     if (len > 0) {
         memcpy(g_clip_buf, data, len);
@@ -343,20 +347,20 @@ static int32_t ac_set_clip_text(const char *data, size_t len) {
 }
 #endif
 
-static AcSession *ac_get_session(int64_t handle) {
-    if (handle < 1 || handle > AC_MAX_HANDLES) {
-        ac_set_error(AC_ERR_INVALID_ARGUMENT, "invalid terminal handle");
+static AtSession *at_get_session(int64_t handle) {
+    if (handle < 1 || handle > AT_MAX_HANDLES) {
+        at_set_error(AT_ERR_INVALID_ARGUMENT, "invalid terminal handle");
         return NULL;
     }
-    AcSession *s = &g_sessions[handle - 1];
+    AtSession *s = &g_sessions[handle - 1];
     if (!s->in_use) {
-        ac_set_error(AC_ERR_INVALID_ARGUMENT, "terminal handle is closed");
+        at_set_error(AT_ERR_INVALID_ARGUMENT, "terminal handle is closed");
         return NULL;
     }
     return s;
 }
 
-static int32_t ac_write_raw_now(AcSession *s, const uint8_t *data, size_t len) {
+static int32_t at_write_raw_now(AtSession *s, const uint8_t *data, size_t len) {
     if (len == 0) {
         return 0;
     }
@@ -366,12 +370,12 @@ static int32_t ac_write_raw_now(AcSession *s, const uint8_t *data, size_t len) {
         DWORD chunk = (DWORD)((len - written_total) > 65536 ? 65536 : (len - written_total));
         DWORD written = 0;
         if (!WriteFile(s->h_out, data + written_total, chunk, &written, NULL)) {
-            ac_set_error(AC_ERR_IO, "WriteFile failed on console stdout");
-            return -AC_ERR_IO;
+            at_set_error(AT_ERR_IO, "WriteFile failed on console stdout");
+            return -AT_ERR_IO;
         }
         if (written == 0) {
-            ac_set_error(AC_ERR_IO, "WriteFile wrote 0 bytes");
-            return -AC_ERR_IO;
+            at_set_error(AT_ERR_IO, "WriteFile wrote 0 bytes");
+            return -AT_ERR_IO;
         }
         written_total += (size_t)written;
     }
@@ -384,8 +388,8 @@ static int32_t ac_write_raw_now(AcSession *s, const uint8_t *data, size_t len) {
             if (errno == EINTR) {
                 continue;
             }
-            ac_set_error(AC_ERR_IO, strerror(errno));
-            return -AC_ERR_IO;
+            at_set_error(AT_ERR_IO, strerror(errno));
+            return -AT_ERR_IO;
         }
         written_total += (size_t)n;
     }
@@ -393,26 +397,26 @@ static int32_t ac_write_raw_now(AcSession *s, const uint8_t *data, size_t len) {
 #endif
 }
 
-static int32_t ac_buf_reserve(AcSession *s, size_t extra) {
+static int32_t at_buf_reserve(AtSession *s, size_t extra) {
     size_t needed = s->out_len + extra;
     if (needed <= s->out_cap && s->out_buf != NULL) {
         return 0;
     }
-    size_t next_cap = s->out_cap == 0 ? AC_INIT_BUF_CAP : s->out_cap;
+    size_t next_cap = s->out_cap == 0 ? AT_INIT_BUF_CAP : s->out_cap;
     while (next_cap < needed) {
         next_cap *= 2;
     }
     uint8_t *grown = (uint8_t *)realloc(s->out_buf, next_cap);
     if (grown == NULL) {
-        ac_set_error(AC_ERR_IO, "out of memory growing terminal output buffer");
-        return -AC_ERR_IO;
+        at_set_error(AT_ERR_IO, "out of memory growing terminal output buffer");
+        return -AT_ERR_IO;
     }
     s->out_buf = grown;
     s->out_cap = next_cap;
     return 0;
 }
 
-static int32_t ac_in_append(AcSession *s, const uint8_t *data, size_t len) {
+static int32_t at_in_append(AtSession *s, const uint8_t *data, size_t len) {
     if (len == 0) {
         return 0;
     }
@@ -424,8 +428,8 @@ static int32_t ac_in_append(AcSession *s, const uint8_t *data, size_t len) {
         }
         uint8_t *grown = (uint8_t *)realloc(s->in_buf, next_cap);
         if (grown == NULL) {
-            ac_set_error(AC_ERR_IO, "out of memory growing input buffer");
-            return -AC_ERR_IO;
+            at_set_error(AT_ERR_IO, "out of memory growing input buffer");
+            return -AT_ERR_IO;
         }
         s->in_buf = grown;
         s->in_cap = next_cap;
@@ -435,7 +439,7 @@ static int32_t ac_in_append(AcSession *s, const uint8_t *data, size_t len) {
     return 0;
 }
 
-static void ac_in_consume(AcSession *s, size_t n) {
+static void at_in_consume(AtSession *s, size_t n) {
     if (n >= s->in_len) {
         s->in_len = 0;
         return;
@@ -444,7 +448,7 @@ static void ac_in_consume(AcSession *s, size_t n) {
     s->in_len -= n;
 }
 
-static int32_t ac_str_contains_ci(const char *haystack, const char *needle) {
+static int32_t at_str_contains_ci(const char *haystack, const char *needle) {
     if (haystack == NULL || needle == NULL) {
         return 0;
     }
@@ -469,7 +473,7 @@ static int32_t ac_str_contains_ci(const char *haystack, const char *needle) {
     return 0;
 }
 
-static size_t ac_encode_utf8(uint32_t cp, char out[4]) {
+static size_t at_encode_utf8(uint32_t cp, char out[4]) {
     if (cp <= 0x7F) {
         out[0] = (char)cp;
         return 1;
@@ -495,7 +499,7 @@ static size_t ac_encode_utf8(uint32_t cp, char out[4]) {
     return 0;
 }
 
-static size_t ac_utf8_expected_len(uint8_t first) {
+static size_t at_utf8_expected_len(uint8_t first) {
     if ((first & 0x80) == 0) return 1;
     if ((first & 0xE0) == 0xC0) return 2;
     if ((first & 0xF0) == 0xE0) return 3;
@@ -505,7 +509,7 @@ static size_t ac_utf8_expected_len(uint8_t first) {
 
 // ---------- Phase 1 exports ----------
 
-AC_EXPORT int32_t ac_platform(void) {
+AT_EXPORT int32_t at_platform(void) {
 #ifdef _WIN32
     return 2;
 #elif defined(__linux__)
@@ -515,7 +519,7 @@ AC_EXPORT int32_t ac_platform(void) {
 #endif
 }
 
-AC_EXPORT int32_t ac_is_stdin_tty(void) {
+AT_EXPORT int32_t at_is_stdin_tty(void) {
 #ifdef _WIN32
     HANDLE h = GetStdHandle(STD_INPUT_HANDLE);
     if (h == INVALID_HANDLE_VALUE || h == NULL) return 0;
@@ -526,7 +530,7 @@ AC_EXPORT int32_t ac_is_stdin_tty(void) {
 #endif
 }
 
-AC_EXPORT int32_t ac_is_stdout_tty(void) {
+AT_EXPORT int32_t at_is_stdout_tty(void) {
 #ifdef _WIN32
     HANDLE h = GetStdHandle(STD_OUTPUT_HANDLE);
     if (h == INVALID_HANDLE_VALUE || h == NULL) return 0;
@@ -537,7 +541,7 @@ AC_EXPORT int32_t ac_is_stdout_tty(void) {
 #endif
 }
 
-AC_EXPORT int32_t ac_is_stderr_tty(void) {
+AT_EXPORT int32_t at_is_stderr_tty(void) {
 #ifdef _WIN32
     HANDLE h = GetStdHandle(STD_ERROR_HANDLE);
     if (h == INVALID_HANDLE_VALUE || h == NULL) return 0;
@@ -548,29 +552,29 @@ AC_EXPORT int32_t ac_is_stderr_tty(void) {
 #endif
 }
 
-AC_EXPORT int32_t ac_detect_color_support(void) {
+AT_EXPORT int32_t at_detect_color_support(void) {
     const char *no_color = getenv("NO_COLOR");
     if (no_color != NULL && no_color[0] != '\0') {
         return 0;
     }
-    if (!ac_is_stdout_tty()) {
+    if (!at_is_stdout_tty()) {
         const char *force_color = getenv("FORCE_COLOR");
         if (force_color == NULL || force_color[0] == '\0' || strcmp(force_color, "0") == 0) {
             return 0;
         }
     }
     const char *colorterm = getenv("COLORTERM");
-    if (ac_str_contains_ci(colorterm, "truecolor") || ac_str_contains_ci(colorterm, "24bit")) {
+    if (at_str_contains_ci(colorterm, "truecolor") || at_str_contains_ci(colorterm, "24bit")) {
         return 3;
     }
     if (getenv("WT_SESSION") != NULL) {
         return 3;
     }
     const char *term_prog = getenv("TERM_PROGRAM");
-    if (ac_str_contains_ci(term_prog, "wezterm") ||
-        ac_str_contains_ci(term_prog, "ghostty") ||
-        ac_str_contains_ci(term_prog, "vscode") ||
-        ac_str_contains_ci(term_prog, "iterm")) {
+    if (at_str_contains_ci(term_prog, "wezterm") ||
+        at_str_contains_ci(term_prog, "ghostty") ||
+        at_str_contains_ci(term_prog, "vscode") ||
+        at_str_contains_ci(term_prog, "iterm")) {
         return 3;
     }
     const char *term = getenv("TERM");
@@ -578,13 +582,13 @@ AC_EXPORT int32_t ac_detect_color_support(void) {
         if (strcmp(term, "dumb") == 0) {
             return 0;
         }
-        if (ac_str_contains_ci(term, "direct") ||
-            ac_str_contains_ci(term, "kitty") ||
-            ac_str_contains_ci(term, "alacritty") ||
-            ac_str_contains_ci(term, "foot")) {
+        if (at_str_contains_ci(term, "direct") ||
+            at_str_contains_ci(term, "kitty") ||
+            at_str_contains_ci(term, "alacritty") ||
+            at_str_contains_ci(term, "foot")) {
             return 3;
         }
-        if (ac_str_contains_ci(term, "256color")) {
+        if (at_str_contains_ci(term, "256color")) {
             return 2;
         }
         return 1;
@@ -596,19 +600,19 @@ AC_EXPORT int32_t ac_detect_color_support(void) {
 #endif
 }
 
-AC_EXPORT int32_t ac_detect_enhanced_keyboard_support(void) {
+AT_EXPORT int32_t at_detect_enhanced_keyboard_support(void) {
 #ifdef _WIN32
-    return ac_is_stdin_tty();
+    return at_is_stdin_tty();
 #else
-    if (!ac_is_stdin_tty()) return 0;
+    if (!at_is_stdin_tty()) return 0;
     const char *term = getenv("TERM");
     const char *term_prog = getenv("TERM_PROGRAM");
-    if (ac_str_contains_ci(term, "kitty") ||
-        ac_str_contains_ci(term, "ghostty") ||
-        ac_str_contains_ci(term, "foot") ||
-        ac_str_contains_ci(term, "alacritty") ||
-        ac_str_contains_ci(term_prog, "wezterm") ||
-        ac_str_contains_ci(term_prog, "ghostty") ||
+    if (at_str_contains_ci(term, "kitty") ||
+        at_str_contains_ci(term, "ghostty") ||
+        at_str_contains_ci(term, "foot") ||
+        at_str_contains_ci(term, "alacritty") ||
+        at_str_contains_ci(term_prog, "wezterm") ||
+        at_str_contains_ci(term_prog, "ghostty") ||
         getenv("KITTY_WINDOW_ID") != NULL) {
         return 1;
     }
@@ -616,26 +620,26 @@ AC_EXPORT int32_t ac_detect_enhanced_keyboard_support(void) {
 #endif
 }
 
-AC_EXPORT int32_t ac_detect_sync_output_support(void) {
-    if (!ac_is_stdout_tty()) return 0;
+AT_EXPORT int32_t at_detect_sync_output_support(void) {
+    if (!at_is_stdout_tty()) return 0;
     const char *term = getenv("TERM");
     const char *term_prog = getenv("TERM_PROGRAM");
     if (getenv("WT_SESSION") != NULL ||
         getenv("KITTY_WINDOW_ID") != NULL ||
-        ac_str_contains_ci(term, "kitty") ||
-        ac_str_contains_ci(term, "ghostty") ||
-        ac_str_contains_ci(term, "foot") ||
-        ac_str_contains_ci(term, "alacritty") ||
-        ac_str_contains_ci(term_prog, "wezterm") ||
-        ac_str_contains_ci(term_prog, "ghostty") ||
-        ac_str_contains_ci(term_prog, "vscode")) {
+        at_str_contains_ci(term, "kitty") ||
+        at_str_contains_ci(term, "ghostty") ||
+        at_str_contains_ci(term, "foot") ||
+        at_str_contains_ci(term, "alacritty") ||
+        at_str_contains_ci(term_prog, "wezterm") ||
+        at_str_contains_ci(term_prog, "ghostty") ||
+        at_str_contains_ci(term_prog, "vscode")) {
         return 1;
     }
     return 0;
 }
 
-AC_EXPORT int32_t ac_detect_osc52_support(void) {
-    if (!ac_is_stdout_tty()) return 0;
+AT_EXPORT int32_t at_detect_osc52_support(void) {
+    if (!at_is_stdout_tty()) return 0;
     const char *term = getenv("TERM");
     if (term != NULL && strcmp(term, "dumb") == 0) {
         return 0;
@@ -643,19 +647,19 @@ AC_EXPORT int32_t ac_detect_osc52_support(void) {
     return 1;
 }
 
-static int32_t ac_apply_mode(AcSession *s, int32_t raw_mode) {
+static int32_t at_apply_mode(AtSession *s, int32_t raw_mode) {
 #ifdef _WIN32
     if (!s->has_orig_in) {
         if (!GetConsoleMode(s->h_in, &s->orig_in_mode)) {
-            ac_set_error(AC_ERR_NOT_A_TTY, "stdin is not a Windows console");
-            return -AC_ERR_NOT_A_TTY;
+            at_set_error(AT_ERR_NOT_A_TTY, "stdin is not a Windows console");
+            return -AT_ERR_NOT_A_TTY;
         }
         s->has_orig_in = 1;
     }
     if (!s->has_orig_out) {
         if (!GetConsoleMode(s->h_out, &s->orig_out_mode)) {
-            ac_set_error(AC_ERR_NOT_A_TTY, "stdout is not a Windows console");
-            return -AC_ERR_NOT_A_TTY;
+            at_set_error(AT_ERR_NOT_A_TTY, "stdout is not a Windows console");
+            return -AT_ERR_NOT_A_TTY;
         }
         s->has_orig_out = 1;
     }
@@ -675,25 +679,25 @@ static int32_t ac_apply_mode(AcSession *s, int32_t raw_mode) {
         in_mode &= ~ENABLE_QUICK_EDIT_MODE;
     }
     if (!SetConsoleMode(s->h_in, in_mode)) {
-        ac_set_error(AC_ERR_PLATFORM, "SetConsoleMode failed on console stdin");
-        return -AC_ERR_PLATFORM;
+        at_set_error(AT_ERR_PLATFORM, "SetConsoleMode failed on console stdin");
+        return -AT_ERR_PLATFORM;
     }
     s->raw_enabled = raw_mode ? 1 : 0;
     return 0;
 #else
     if (!isatty(s->stdin_fd)) {
-        ac_set_error(AC_ERR_NOT_A_TTY, "stdin is not a TTY");
-        return -AC_ERR_NOT_A_TTY;
+        at_set_error(AT_ERR_NOT_A_TTY, "stdin is not a TTY");
+        return -AT_ERR_NOT_A_TTY;
     }
     if (!s->has_orig_termios) {
         if (tcgetattr(s->stdin_fd, &s->orig_termios) != 0) {
-            ac_set_error(AC_ERR_IO, strerror(errno));
-            return -AC_ERR_IO;
+            at_set_error(AT_ERR_IO, strerror(errno));
+            return -AT_ERR_IO;
         }
         s->has_orig_termios = 1;
     }
     if (raw_mode) {
-        ac_ensure_sigwinch_pipe();
+        at_ensure_sigwinch_pipe();
         struct termios raw = s->orig_termios;
         raw.c_iflag &= (tcflag_t)~(IGNBRK | BRKINT | PARMRK | ISTRIP | INLCR | IGNCR | ICRNL | IXON);
         raw.c_oflag &= (tcflag_t)~(OPOST);
@@ -703,14 +707,14 @@ static int32_t ac_apply_mode(AcSession *s, int32_t raw_mode) {
         raw.c_cc[VMIN] = 1;
         raw.c_cc[VTIME] = 0;
         if (tcsetattr(s->stdin_fd, TCSAFLUSH, &raw) != 0) {
-            ac_set_error(AC_ERR_IO, strerror(errno));
-            return -AC_ERR_IO;
+            at_set_error(AT_ERR_IO, strerror(errno));
+            return -AT_ERR_IO;
         }
         s->raw_enabled = 1;
     } else {
         if (tcsetattr(s->stdin_fd, TCSAFLUSH, &s->orig_termios) != 0) {
-            ac_set_error(AC_ERR_IO, strerror(errno));
-            return -AC_ERR_IO;
+            at_set_error(AT_ERR_IO, strerror(errno));
+            return -AT_ERR_IO;
         }
         s->raw_enabled = 0;
     }
@@ -718,29 +722,29 @@ static int32_t ac_apply_mode(AcSession *s, int32_t raw_mode) {
 #endif
 }
 
-AC_EXPORT int64_t ac_session_begin(int32_t raw_mode) {
-    ac_clear_error();
+AT_EXPORT int64_t at_session_begin(int32_t raw_mode) {
+    at_clear_error();
     int slot = -1;
-    for (int i = 0; i < AC_MAX_HANDLES; i++) {
+    for (int i = 0; i < AT_MAX_HANDLES; i++) {
         if (!g_sessions[i].in_use) {
             slot = i;
             break;
         }
     }
     if (slot < 0) {
-        ac_set_error(AC_ERR_IO, "maximum number of open terminal handles exceeded");
-        return -AC_ERR_IO;
+        at_set_error(AT_ERR_IO, "maximum number of open terminal handles exceeded");
+        return -AT_ERR_IO;
     }
 
-    AcSession *s = &g_sessions[slot];
+    AtSession *s = &g_sessions[slot];
     memset(s, 0, sizeof(*s));
 
 #ifdef _WIN32
     s->h_in = GetStdHandle(STD_INPUT_HANDLE);
     s->h_out = GetStdHandle(STD_OUTPUT_HANDLE);
     if (s->h_out == INVALID_HANDLE_VALUE || s->h_out == NULL) {
-        ac_set_error(AC_ERR_IO, "failed to acquire Windows stdout handle");
-        return -AC_ERR_IO;
+        at_set_error(AT_ERR_IO, "failed to acquire Windows stdout handle");
+        return -AT_ERR_IO;
     }
     DWORD out_mode = 0;
     if (GetConsoleMode(s->h_out, &out_mode)) {
@@ -755,7 +759,7 @@ AC_EXPORT int64_t ac_session_begin(int32_t raw_mode) {
 
     s->in_use = 1;
     if (raw_mode) {
-        int32_t rc = ac_apply_mode(s, 1);
+        int32_t rc = at_apply_mode(s, 1);
         if (rc != 0) {
             s->in_use = 0;
             return (int64_t)rc;
@@ -764,63 +768,63 @@ AC_EXPORT int64_t ac_session_begin(int32_t raw_mode) {
     return (int64_t)(slot + 1);
 }
 
-AC_EXPORT int32_t ac_set_mode(int64_t handle, int32_t raw_mode) {
-    ac_clear_error();
-    AcSession *s = ac_get_session(handle);
+AT_EXPORT int32_t at_set_mode(int64_t handle, int32_t raw_mode) {
+    at_clear_error();
+    AtSession *s = at_get_session(handle);
     if (s == NULL) {
-        return -AC_ERR_INVALID_ARGUMENT;
+        return -AT_ERR_INVALID_ARGUMENT;
     }
-    return ac_apply_mode(s, raw_mode);
+    return at_apply_mode(s, raw_mode);
 }
 
-AC_EXPORT void ac_restore(int64_t handle) {
-    if (handle < 1 || handle > AC_MAX_HANDLES) {
+AT_EXPORT void at_restore(int64_t handle) {
+    if (handle < 1 || handle > AT_MAX_HANDLES) {
         return;
     }
-    AcSession *s = &g_sessions[handle - 1];
+    AtSession *s = &g_sessions[handle - 1];
     if (!s->in_use) {
         return;
     }
 
     if (s->out_len > 0) {
-        (void)ac_write_raw_now(s, s->out_buf, s->out_len);
+        (void)at_write_raw_now(s, s->out_buf, s->out_len);
         s->out_len = 0;
     }
 
     if (s->enhanced_keyboard) {
         const char *seq = "\x1b[<u";
-        (void)ac_write_raw_now(s, (const uint8_t *)seq, strlen(seq));
+        (void)at_write_raw_now(s, (const uint8_t *)seq, strlen(seq));
         s->enhanced_keyboard = 0;
     }
     if (s->focus_events) {
         const char *seq = "\x1b[?1004l";
-        (void)ac_write_raw_now(s, (const uint8_t *)seq, strlen(seq));
+        (void)at_write_raw_now(s, (const uint8_t *)seq, strlen(seq));
         s->focus_events = 0;
     }
     if (s->bracketed_paste) {
         const char *seq = "\x1b[?2004l";
-        (void)ac_write_raw_now(s, (const uint8_t *)seq, strlen(seq));
+        (void)at_write_raw_now(s, (const uint8_t *)seq, strlen(seq));
         s->bracketed_paste = 0;
     }
     if (s->mouse_enabled) {
         const char *seq = "\x1b[?1015l\x1b[?1006l\x1b[?1003l\x1b[?1002l\x1b[?1000l";
-        (void)ac_write_raw_now(s, (const uint8_t *)seq, strlen(seq));
+        (void)at_write_raw_now(s, (const uint8_t *)seq, strlen(seq));
         s->mouse_enabled = 0;
     }
     if (s->cursor_hidden) {
         const char *seq = "\x1b[?25h";
-        (void)ac_write_raw_now(s, (const uint8_t *)seq, strlen(seq));
+        (void)at_write_raw_now(s, (const uint8_t *)seq, strlen(seq));
         s->cursor_hidden = 0;
     }
     if (s->alternate_screen) {
         const char *seq = "\x1b[?1049l";
-        (void)ac_write_raw_now(s, (const uint8_t *)seq, strlen(seq));
+        (void)at_write_raw_now(s, (const uint8_t *)seq, strlen(seq));
         s->alternate_screen = 0;
     }
 
     if (s->raw_enabled) {
         const char *reset = "\x1b[0m";
-        (void)ac_write_raw_now(s, (const uint8_t *)reset, strlen(reset));
+        (void)at_write_raw_now(s, (const uint8_t *)reset, strlen(reset));
     }
 
 #ifdef _WIN32
@@ -857,67 +861,67 @@ AC_EXPORT void ac_restore(int64_t handle) {
     s->in_use = 0;
 }
 
-AC_EXPORT void ac_mark_alternate_screen(int64_t handle, int32_t enabled) {
-    AcSession *s = ac_get_session(handle);
+AT_EXPORT void at_mark_alternate_screen(int64_t handle, int32_t enabled) {
+    AtSession *s = at_get_session(handle);
     if (s != NULL) s->alternate_screen = enabled ? 1 : 0;
 }
 
-AC_EXPORT void ac_mark_cursor_hidden(int64_t handle, int32_t hidden) {
-    AcSession *s = ac_get_session(handle);
+AT_EXPORT void at_mark_cursor_hidden(int64_t handle, int32_t hidden) {
+    AtSession *s = at_get_session(handle);
     if (s != NULL) s->cursor_hidden = hidden ? 1 : 0;
 }
 
-AC_EXPORT int32_t ac_is_cursor_hidden(int64_t handle) {
-    AcSession *s = ac_get_session(handle);
+AT_EXPORT int32_t at_is_cursor_hidden(int64_t handle) {
+    AtSession *s = at_get_session(handle);
     return s != NULL ? s->cursor_hidden : 0;
 }
 
-AC_EXPORT void ac_mark_cursor_shape(int64_t handle, int32_t shape) {
-    AcSession *s = ac_get_session(handle);
+AT_EXPORT void at_mark_cursor_shape(int64_t handle, int32_t shape) {
+    AtSession *s = at_get_session(handle);
     if (s != NULL) s->cursor_shape = shape;
 }
 
-AC_EXPORT int32_t ac_get_cursor_shape(int64_t handle) {
-    AcSession *s = ac_get_session(handle);
+AT_EXPORT int32_t at_get_cursor_shape(int64_t handle) {
+    AtSession *s = at_get_session(handle);
     return s != NULL ? s->cursor_shape : 0;
 }
 
-AC_EXPORT void ac_mark_mouse_enabled(int64_t handle, int32_t enabled) {
-    AcSession *s = ac_get_session(handle);
+AT_EXPORT void at_mark_mouse_enabled(int64_t handle, int32_t enabled) {
+    AtSession *s = at_get_session(handle);
     if (s != NULL) s->mouse_enabled = enabled ? 1 : 0;
 }
 
-AC_EXPORT void ac_mark_bracketed_paste(int64_t handle, int32_t enabled) {
-    AcSession *s = ac_get_session(handle);
+AT_EXPORT void at_mark_bracketed_paste(int64_t handle, int32_t enabled) {
+    AtSession *s = at_get_session(handle);
     if (s != NULL) s->bracketed_paste = enabled ? 1 : 0;
 }
 
-AC_EXPORT void ac_mark_focus_events(int64_t handle, int32_t enabled) {
-    AcSession *s = ac_get_session(handle);
+AT_EXPORT void at_mark_focus_events(int64_t handle, int32_t enabled) {
+    AtSession *s = at_get_session(handle);
     if (s != NULL) s->focus_events = enabled ? 1 : 0;
 }
 
-AC_EXPORT void ac_mark_enhanced_keyboard(int64_t handle, int32_t enabled) {
-    AcSession *s = ac_get_session(handle);
+AT_EXPORT void at_mark_enhanced_keyboard(int64_t handle, int32_t enabled) {
+    AtSession *s = at_get_session(handle);
     if (s != NULL) s->enhanced_keyboard = enabled ? 1 : 0;
 }
 
-AC_EXPORT int32_t ac_query_size(int64_t handle, int32_t *out_cols, int32_t *out_rows) {
-    ac_clear_error();
+AT_EXPORT int32_t at_query_size(int64_t handle, int32_t *out_cols, int32_t *out_rows) {
+    at_clear_error();
     if (out_cols == NULL || out_rows == NULL) {
-        ac_set_error(AC_ERR_INVALID_ARGUMENT, "null size output pointer");
-        return -AC_ERR_INVALID_ARGUMENT;
+        at_set_error(AT_ERR_INVALID_ARGUMENT, "null size output pointer");
+        return -AT_ERR_INVALID_ARGUMENT;
     }
-    AcSession *s = ac_get_session(handle);
+    AtSession *s = at_get_session(handle);
     if (s == NULL) {
-        return -AC_ERR_INVALID_ARGUMENT;
+        return -AT_ERR_INVALID_ARGUMENT;
     }
 
 #ifdef _WIN32
     CONSOLE_SCREEN_BUFFER_INFO csbi;
     if (!GetConsoleScreenBufferInfo(s->h_out, &csbi)) {
-        ac_set_error(AC_ERR_NOT_A_TTY, "GetConsoleScreenBufferInfo failed");
-        return -AC_ERR_NOT_A_TTY;
+        at_set_error(AT_ERR_NOT_A_TTY, "GetConsoleScreenBufferInfo failed");
+        return -AT_ERR_NOT_A_TTY;
     }
     int32_t cols = (int32_t)(csbi.srWindow.Right - csbi.srWindow.Left + 1);
     int32_t rows = (int32_t)(csbi.srWindow.Bottom - csbi.srWindow.Top + 1);
@@ -929,11 +933,11 @@ AC_EXPORT int32_t ac_query_size(int64_t handle, int32_t *out_cols, int32_t *out_
     memset(&ws, 0, sizeof(ws));
     if (ioctl(s->stdout_fd, TIOCGWINSZ, &ws) != 0) {
         if (errno == ENOTTY || errno == EINVAL) {
-            ac_set_error(AC_ERR_NOT_A_TTY, "stdout is not a TTY");
-            return -AC_ERR_NOT_A_TTY;
+            at_set_error(AT_ERR_NOT_A_TTY, "stdout is not a TTY");
+            return -AT_ERR_NOT_A_TTY;
         }
-        ac_set_error(AC_ERR_IO, strerror(errno));
-        return -AC_ERR_IO;
+        at_set_error(AT_ERR_IO, strerror(errno));
+        return -AT_ERR_IO;
     }
     *out_cols = (int32_t)ws.ws_col;
     *out_rows = (int32_t)ws.ws_row;
@@ -941,22 +945,22 @@ AC_EXPORT int32_t ac_query_size(int64_t handle, int32_t *out_cols, int32_t *out_
 #endif
 }
 
-AC_EXPORT int32_t ac_query_cursor_position(int64_t handle, int32_t *out_col, int32_t *out_row) {
-    ac_clear_error();
+AT_EXPORT int32_t at_query_cursor_position(int64_t handle, int32_t *out_col, int32_t *out_row) {
+    at_clear_error();
     if (out_col == NULL || out_row == NULL) {
-        ac_set_error(AC_ERR_INVALID_ARGUMENT, "null cursor output pointer");
-        return -AC_ERR_INVALID_ARGUMENT;
+        at_set_error(AT_ERR_INVALID_ARGUMENT, "null cursor output pointer");
+        return -AT_ERR_INVALID_ARGUMENT;
     }
-    AcSession *s = ac_get_session(handle);
+    AtSession *s = at_get_session(handle);
     if (s == NULL) {
-        return -AC_ERR_INVALID_ARGUMENT;
+        return -AT_ERR_INVALID_ARGUMENT;
     }
 
 #ifdef _WIN32
     CONSOLE_SCREEN_BUFFER_INFO csbi;
     if (!GetConsoleScreenBufferInfo(s->h_out, &csbi)) {
-        ac_set_error(AC_ERR_NOT_A_TTY, "GetConsoleScreenBufferInfo failed");
-        return -AC_ERR_NOT_A_TTY;
+        at_set_error(AT_ERR_NOT_A_TTY, "GetConsoleScreenBufferInfo failed");
+        return -AT_ERR_NOT_A_TTY;
     }
     int32_t col = (int32_t)(csbi.dwCursorPosition.X - csbi.srWindow.Left);
     int32_t row = (int32_t)(csbi.dwCursorPosition.Y - csbi.srWindow.Top);
@@ -965,13 +969,13 @@ AC_EXPORT int32_t ac_query_cursor_position(int64_t handle, int32_t *out_col, int
     return 0;
 #else
     if (!isatty(s->stdin_fd) || !isatty(s->stdout_fd)) {
-        ac_set_error(AC_ERR_NOT_A_TTY, "cursor position query requires a TTY");
-        return -AC_ERR_NOT_A_TTY;
+        at_set_error(AT_ERR_NOT_A_TTY, "cursor position query requires a TTY");
+        return -AT_ERR_NOT_A_TTY;
     }
 
     int32_t temp_raw = 0;
     if (!s->raw_enabled) {
-        int32_t rc = ac_apply_mode(s, 1);
+        int32_t rc = at_apply_mode(s, 1);
         if (rc != 0) {
             return rc;
         }
@@ -979,18 +983,18 @@ AC_EXPORT int32_t ac_query_cursor_position(int64_t handle, int32_t *out_col, int
     }
 
     if (s->out_len > 0) {
-        int32_t frc = ac_write_raw_now(s, s->out_buf, s->out_len);
+        int32_t frc = at_write_raw_now(s, s->out_buf, s->out_len);
         s->out_len = 0;
         if (frc != 0) {
-            if (temp_raw) (void)ac_apply_mode(s, 0);
+            if (temp_raw) (void)at_apply_mode(s, 0);
             return frc;
         }
     }
 
     const char *dsr = "\x1b[6n";
-    int32_t wrc = ac_write_raw_now(s, (const uint8_t *)dsr, 4);
+    int32_t wrc = at_write_raw_now(s, (const uint8_t *)dsr, 4);
     if (wrc != 0) {
-        if (temp_raw) (void)ac_apply_mode(s, 0);
+        if (temp_raw) (void)at_apply_mode(s, 0);
         return wrc;
     }
 
@@ -1004,15 +1008,15 @@ AC_EXPORT int32_t ac_query_cursor_position(int64_t handle, int32_t *out_col, int
         pfd.revents = 0;
         int prc = poll(&pfd, 1, 200);
         if (prc == 0) {
-            if (temp_raw) (void)ac_apply_mode(s, 0);
-            ac_set_error(AC_ERR_TIMED_OUT, "timed out waiting for cursor position report");
-            return -AC_ERR_TIMED_OUT;
+            if (temp_raw) (void)at_apply_mode(s, 0);
+            at_set_error(AT_ERR_TIMED_OUT, "timed out waiting for cursor position report");
+            return -AT_ERR_TIMED_OUT;
         }
         if (prc < 0) {
             if (errno == EINTR) continue;
-            if (temp_raw) (void)ac_apply_mode(s, 0);
-            ac_set_error(AC_ERR_IO, strerror(errno));
-            return -AC_ERR_IO;
+            if (temp_raw) (void)at_apply_mode(s, 0);
+            at_set_error(AT_ERR_IO, strerror(errno));
+            return -AT_ERR_IO;
         }
         char ch = 0;
         ssize_t n = read(s->stdin_fd, &ch, 1);
@@ -1027,19 +1031,19 @@ AC_EXPORT int32_t ac_query_cursor_position(int64_t handle, int32_t *out_col, int
     }
     resp[rlen] = '\0';
     if (temp_raw) {
-        (void)ac_apply_mode(s, 0);
+        (void)at_apply_mode(s, 0);
     }
 
     if (!found) {
-        ac_set_error(AC_ERR_IO, "incomplete cursor position response");
-        return -AC_ERR_IO;
+        at_set_error(AT_ERR_IO, "incomplete cursor position response");
+        return -AT_ERR_IO;
     }
     const char *csi = strstr(resp, "\x1b[");
     int row1 = 0;
     int col1 = 0;
     if (csi == NULL || sscanf(csi, "\x1b[%d;%dR", &row1, &col1) != 2) {
-        ac_set_error(AC_ERR_INVALID_ENCODING, "malformed cursor position response");
-        return -AC_ERR_INVALID_ENCODING;
+        at_set_error(AT_ERR_INVALID_ENCODING, "malformed cursor position response");
+        return -AT_ERR_INVALID_ENCODING;
     }
     *out_col = col1 > 0 ? (int32_t)(col1 - 1) : 0;
     *out_row = row1 > 0 ? (int32_t)(row1 - 1) : 0;
@@ -1047,24 +1051,24 @@ AC_EXPORT int32_t ac_query_cursor_position(int64_t handle, int32_t *out_col, int
 #endif
 }
 
-AC_EXPORT int32_t ac_buf_append_str(int64_t handle, const char *data, int64_t len) {
-    ac_clear_error();
+AT_EXPORT int32_t at_buf_append_str(int64_t handle, const char *data, int64_t len) {
+    at_clear_error();
     if (len < 0) {
-        ac_set_error(AC_ERR_INVALID_ARGUMENT, "negative string length");
-        return -AC_ERR_INVALID_ARGUMENT;
+        at_set_error(AT_ERR_INVALID_ARGUMENT, "negative string length");
+        return -AT_ERR_INVALID_ARGUMENT;
     }
     if (len == 0) {
         return 0;
     }
     if (data == NULL) {
-        ac_set_error(AC_ERR_INVALID_ARGUMENT, "null string pointer");
-        return -AC_ERR_INVALID_ARGUMENT;
+        at_set_error(AT_ERR_INVALID_ARGUMENT, "null string pointer");
+        return -AT_ERR_INVALID_ARGUMENT;
     }
-    AcSession *s = ac_get_session(handle);
+    AtSession *s = at_get_session(handle);
     if (s == NULL) {
-        return -AC_ERR_INVALID_ARGUMENT;
+        return -AT_ERR_INVALID_ARGUMENT;
     }
-    int32_t rc = ac_buf_reserve(s, (size_t)len);
+    int32_t rc = at_buf_reserve(s, (size_t)len);
     if (rc != 0) {
         return rc;
     }
@@ -1073,13 +1077,13 @@ AC_EXPORT int32_t ac_buf_append_str(int64_t handle, const char *data, int64_t le
     return 0;
 }
 
-AC_EXPORT int32_t ac_buf_append_byte(int64_t handle, uint8_t byte) {
-    ac_clear_error();
-    AcSession *s = ac_get_session(handle);
+AT_EXPORT int32_t at_buf_append_byte(int64_t handle, uint8_t byte) {
+    at_clear_error();
+    AtSession *s = at_get_session(handle);
     if (s == NULL) {
-        return -AC_ERR_INVALID_ARGUMENT;
+        return -AT_ERR_INVALID_ARGUMENT;
     }
-    int32_t rc = ac_buf_reserve(s, 1);
+    int32_t rc = at_buf_reserve(s, 1);
     if (rc != 0) {
         return rc;
     }
@@ -1087,41 +1091,41 @@ AC_EXPORT int32_t ac_buf_append_byte(int64_t handle, uint8_t byte) {
     return 0;
 }
 
-AC_EXPORT int32_t ac_flush(int64_t handle) {
-    ac_clear_error();
-    AcSession *s = ac_get_session(handle);
+AT_EXPORT int32_t at_flush(int64_t handle) {
+    at_clear_error();
+    AtSession *s = at_get_session(handle);
     if (s == NULL) {
-        return -AC_ERR_INVALID_ARGUMENT;
+        return -AT_ERR_INVALID_ARGUMENT;
     }
-    int32_t rc = ac_write_raw_now(s, s->out_buf, s->out_len);
+    int32_t rc = at_write_raw_now(s, s->out_buf, s->out_len);
     if (rc == 0) {
         s->out_len = 0;
     }
     return rc;
 }
 
-AC_EXPORT int32_t ac_read_char(int64_t handle) {
-    ac_clear_error();
-    AcSession *s = ac_get_session(handle);
+AT_EXPORT int32_t at_read_char(int64_t handle) {
+    at_clear_error();
+    AtSession *s = at_get_session(handle);
     if (s == NULL) {
-        return -AC_ERR_INVALID_ARGUMENT;
+        return -AT_ERR_INVALID_ARGUMENT;
     }
-    if (ac_ensure_read_buf(16) != 0) {
-        return -AC_ERR_IO;
+    if (at_ensure_read_buf(16) != 0) {
+        return -AT_ERR_IO;
     }
 
 #ifdef _WIN32
     uint8_t b0 = 0;
     DWORD got = 0;
     if (!ReadFile(s->h_in, &b0, 1, &got, NULL)) {
-        ac_set_error(AC_ERR_IO, "ReadFile failed on console stdin");
-        return -AC_ERR_IO;
+        at_set_error(AT_ERR_IO, "ReadFile failed on console stdin");
+        return -AT_ERR_IO;
     }
     if (got == 0) {
         g_read_buf[0] = '\0';
         return 0;
     }
-    size_t expected = ac_utf8_expected_len(b0);
+    size_t expected = at_utf8_expected_len(b0);
     g_read_buf[0] = (char)b0;
     for (size_t i = 1; i < expected; i++) {
         uint8_t bi = 0;
@@ -1140,14 +1144,14 @@ AC_EXPORT int32_t ac_read_char(int64_t handle) {
         n = read(s->stdin_fd, &b0, 1);
     } while (n < 0 && errno == EINTR);
     if (n < 0) {
-        ac_set_error(AC_ERR_IO, strerror(errno));
-        return -AC_ERR_IO;
+        at_set_error(AT_ERR_IO, strerror(errno));
+        return -AT_ERR_IO;
     }
     if (n == 0) {
         g_read_buf[0] = '\0';
         return 0;
     }
-    size_t expected = ac_utf8_expected_len(b0);
+    size_t expected = at_utf8_expected_len(b0);
     g_read_buf[0] = (char)b0;
     size_t got = 1;
     while (got < expected) {
@@ -1166,14 +1170,14 @@ AC_EXPORT int32_t ac_read_char(int64_t handle) {
 #endif
 }
 
-AC_EXPORT int32_t ac_read_line(int64_t handle, int32_t echo_input) {
-    ac_clear_error();
-    AcSession *s = ac_get_session(handle);
+AT_EXPORT int32_t at_read_line(int64_t handle, int32_t echo_input) {
+    at_clear_error();
+    AtSession *s = at_get_session(handle);
     if (s == NULL) {
-        return -AC_ERR_INVALID_ARGUMENT;
+        return -AT_ERR_INVALID_ARGUMENT;
     }
-    if (ac_ensure_read_buf(256) != 0) {
-        return -AC_ERR_IO;
+    if (at_ensure_read_buf(256) != 0) {
+        return -AT_ERR_IO;
     }
 
 #ifdef _WIN32
@@ -1190,8 +1194,8 @@ AC_EXPORT int32_t ac_read_line(int64_t handle, int32_t echo_input) {
         DWORD got = 0;
         if (!ReadFile(s->h_in, &ch, 1, &got, NULL)) {
             if (restore_echo) SetConsoleMode(s->h_in, saved_mode);
-            ac_set_error(AC_ERR_IO, "ReadFile failed reading line");
-            return -AC_ERR_IO;
+            at_set_error(AT_ERR_IO, "ReadFile failed reading line");
+            return -AT_ERR_IO;
         }
         if (got == 0) {
             break;
@@ -1206,16 +1210,16 @@ AC_EXPORT int32_t ac_read_line(int64_t handle, int32_t echo_input) {
             }
             continue;
         }
-        if (ac_ensure_read_buf(len + 2) != 0) {
+        if (at_ensure_read_buf(len + 2) != 0) {
             if (restore_echo) SetConsoleMode(s->h_in, saved_mode);
-            return -AC_ERR_IO;
+            return -AT_ERR_IO;
         }
         g_read_buf[len++] = (char)ch;
     }
     if (restore_echo) {
         SetConsoleMode(s->h_in, saved_mode);
         const char *nl = "\r\n";
-        (void)ac_write_raw_now(s, (const uint8_t *)nl, 2);
+        (void)at_write_raw_now(s, (const uint8_t *)nl, 2);
     }
     g_read_buf[len] = '\0';
     if (!got_any && len == 0) {
@@ -1245,8 +1249,8 @@ AC_EXPORT int32_t ac_read_line(int64_t handle, int32_t echo_input) {
         } while (n < 0 && errno == EINTR);
         if (n < 0) {
             if (restore_echo) (void)tcsetattr(s->stdin_fd, TCSAFLUSH, &saved_t);
-            ac_set_error(AC_ERR_IO, strerror(errno));
-            return -AC_ERR_IO;
+            at_set_error(AT_ERR_IO, strerror(errno));
+            return -AT_ERR_IO;
         }
         if (n == 0) {
             break;
@@ -1266,33 +1270,33 @@ AC_EXPORT int32_t ac_read_line(int64_t handle, int32_t echo_input) {
                 len--;
                 if (echo_input) {
                     const char *bs = "\b \b";
-                    (void)ac_write_raw_now(s, (const uint8_t *)bs, 3);
+                    (void)at_write_raw_now(s, (const uint8_t *)bs, 3);
                 }
             }
             continue;
         }
         if (s->raw_enabled && ch == 0x03) {
             if (restore_echo) (void)tcsetattr(s->stdin_fd, TCSAFLUSH, &saved_t);
-            ac_set_error(AC_ERR_INTERRUPTED, "interrupted by Ctrl+C");
-            return -AC_ERR_INTERRUPTED;
+            at_set_error(AT_ERR_INTERRUPTED, "interrupted by Ctrl+C");
+            return -AT_ERR_INTERRUPTED;
         }
-        if (ac_ensure_read_buf(len + 2) != 0) {
+        if (at_ensure_read_buf(len + 2) != 0) {
             if (restore_echo) (void)tcsetattr(s->stdin_fd, TCSAFLUSH, &saved_t);
-            return -AC_ERR_IO;
+            return -AT_ERR_IO;
         }
         g_read_buf[len++] = (char)ch;
         if (s->raw_enabled && echo_input) {
-            (void)ac_write_raw_now(s, &ch, 1);
+            (void)at_write_raw_now(s, &ch, 1);
         }
     }
 
     if (restore_echo) {
         (void)tcsetattr(s->stdin_fd, TCSAFLUSH, &saved_t);
         const char *nl = "\n";
-        (void)ac_write_raw_now(s, (const uint8_t *)nl, 1);
+        (void)at_write_raw_now(s, (const uint8_t *)nl, 1);
     } else if (s->raw_enabled) {
         const char *nl = "\r\n";
-        (void)ac_write_raw_now(s, (const uint8_t *)nl, 2);
+        (void)at_write_raw_now(s, (const uint8_t *)nl, 2);
     }
 
     g_read_buf[len] = '\0';
@@ -1303,44 +1307,44 @@ AC_EXPORT int32_t ac_read_line(int64_t handle, int32_t echo_input) {
 #endif
 }
 
-AC_EXPORT const char *ac_read_result_str(void) {
+AT_EXPORT const char *at_read_result_str(void) {
     return g_read_buf != NULL ? g_read_buf : "";
 }
 
 // ---------- Phase 2: Event Parser & Poller ----------
 
-static int32_t ac_side_from_pair(int32_t left_down, int32_t right_down, int32_t active) {
+static int32_t at_side_from_pair(int32_t left_down, int32_t right_down, int32_t active) {
     if (!active) {
-        return AC_SIDE_UNPRESSED;
+        return AT_SIDE_UNPRESSED;
     }
-    if (left_down && right_down) return AC_SIDE_BOTH;
-    if (left_down) return AC_SIDE_LEFT;
-    if (right_down) return AC_SIDE_RIGHT;
-    return AC_SIDE_UNKNOWN;
+    if (left_down && right_down) return AT_SIDE_BOTH;
+    if (left_down) return AT_SIDE_LEFT;
+    if (right_down) return AT_SIDE_RIGHT;
+    return AT_SIDE_UNKNOWN;
 }
 
-static void ac_fill_sides_from_session(AcSession *s, AcEventData *ev) {
-    ev->shift_side = ac_side_from_pair(s->left_shift_down, s->right_shift_down, (ev->mod_flags & 1) != 0);
-    ev->ctrl_side = ac_side_from_pair(s->left_ctrl_down, s->right_ctrl_down, (ev->mod_flags & 2) != 0);
-    ev->alt_side = ac_side_from_pair(s->left_alt_down, s->right_alt_down, (ev->mod_flags & 4) != 0);
-    ev->meta_side = ac_side_from_pair(s->left_meta_down, s->right_meta_down, (ev->mod_flags & 8) != 0);
+static void at_fill_sides_from_session(AtSession *s, AtEventData *ev) {
+    ev->shift_side = at_side_from_pair(s->left_shift_down, s->right_shift_down, (ev->mod_flags & 1) != 0);
+    ev->ctrl_side = at_side_from_pair(s->left_ctrl_down, s->right_ctrl_down, (ev->mod_flags & 2) != 0);
+    ev->alt_side = at_side_from_pair(s->left_alt_down, s->right_alt_down, (ev->mod_flags & 4) != 0);
+    ev->meta_side = at_side_from_pair(s->left_meta_down, s->right_meta_down, (ev->mod_flags & 8) != 0);
 }
 
-static void ac_update_tracked_mod(AcSession *s, int32_t mod_key, int32_t is_down) {
+static void at_update_tracked_mod(AtSession *s, int32_t mod_key, int32_t is_down) {
     switch (mod_key) {
-        case AC_MODKEY_LEFT_SHIFT: s->left_shift_down = is_down; break;
-        case AC_MODKEY_RIGHT_SHIFT: s->right_shift_down = is_down; break;
-        case AC_MODKEY_LEFT_CTRL: s->left_ctrl_down = is_down; break;
-        case AC_MODKEY_RIGHT_CTRL: s->right_ctrl_down = is_down; break;
-        case AC_MODKEY_LEFT_ALT: s->left_alt_down = is_down; break;
-        case AC_MODKEY_RIGHT_ALT: s->right_alt_down = is_down; break;
-        case AC_MODKEY_LEFT_META: s->left_meta_down = is_down; break;
-        case AC_MODKEY_RIGHT_META: s->right_meta_down = is_down; break;
+        case AT_MODKEY_LEFT_SHIFT: s->left_shift_down = is_down; break;
+        case AT_MODKEY_RIGHT_SHIFT: s->right_shift_down = is_down; break;
+        case AT_MODKEY_LEFT_CTRL: s->left_ctrl_down = is_down; break;
+        case AT_MODKEY_RIGHT_CTRL: s->right_ctrl_down = is_down; break;
+        case AT_MODKEY_LEFT_ALT: s->left_alt_down = is_down; break;
+        case AT_MODKEY_RIGHT_ALT: s->right_alt_down = is_down; break;
+        case AT_MODKEY_LEFT_META: s->left_meta_down = is_down; break;
+        case AT_MODKEY_RIGHT_META: s->right_meta_down = is_down; break;
         default: break;
     }
 }
 
-static int32_t ac_xterm_mod_flags(int32_t param) {
+static int32_t at_xterm_mod_flags(int32_t param) {
     if (param <= 1) return 0;
     int32_t bits = param - 1;
     int32_t flags = 0;
@@ -1351,8 +1355,8 @@ static int32_t ac_xterm_mod_flags(int32_t param) {
     return flags;
 }
 
-static int32_t ac_record_click(AcSession *s, int32_t btn, int32_t col, int32_t row) {
-    int64_t now = ac_monotonic_ms();
+static int32_t at_record_click(AtSession *s, int32_t btn, int32_t col, int32_t row) {
+    int64_t now = at_monotonic_ms();
     if (s->last_click_btn == btn &&
         s->last_click_col == col &&
         s->last_click_row == row &&
@@ -1368,14 +1372,14 @@ static int32_t ac_record_click(AcSession *s, int32_t btn, int32_t col, int32_t r
     return s->last_click_count;
 }
 
-static void ac_reset_ev(void) {
+static void at_reset_ev(void) {
     memset(&g_ev, 0, sizeof(g_ev));
-    (void)ac_set_ev_text("", 0);
+    (void)at_set_ev_text("", 0);
 }
 
 // Parse one ANSI/VT/Kitty/SGR/Paste/UTF-8 event from s->in_buf.
 // Returns: 1 = event parsed into g_ev, 0 = need more bytes (incomplete sequence).
-static int32_t ac_parse_next_from_buf(AcSession *s, int32_t finalize_incomplete) {
+static int32_t at_parse_next_from_buf(AtSession *s, int32_t finalize_incomplete) {
     if (s->in_len == 0) {
         return 0;
     }
@@ -1383,7 +1387,7 @@ static int32_t ac_parse_next_from_buf(AcSession *s, int32_t finalize_incomplete)
     size_t len = s->in_len;
     uint8_t b0 = buf[0];
 
-    ac_reset_ev();
+    at_reset_ev();
 
     // 1. Escape sequences
     if (b0 == 0x1B) {
@@ -1391,10 +1395,10 @@ static int32_t ac_parse_next_from_buf(AcSession *s, int32_t finalize_incomplete)
             if (!finalize_incomplete) {
                 return 0;
             }
-            g_ev.kind = AC_EV_KEY;
-            g_ev.key_code_tag = AC_KEY_ESC;
-            g_ev.key_kind = AC_KEY_PRESS;
-            ac_in_consume(s, 1);
+            g_ev.kind = AT_EV_KEY;
+            g_ev.key_code_tag = AT_KEY_ESC;
+            g_ev.key_kind = AT_KEY_PRESS;
+            at_in_consume(s, 1);
             return 1;
         }
 
@@ -1407,18 +1411,18 @@ static int32_t ac_parse_next_from_buf(AcSession *s, int32_t finalize_incomplete)
                 const char *end_marker = "\x1b[201~";
                 for (size_t i = 6; i + 6 <= len; i++) {
                     if (memcmp(buf + i, end_marker, 6) == 0) {
-                        g_ev.kind = AC_EV_PASTE;
-                        (void)ac_set_ev_text((const char *)(buf + 6), i - 6);
-                        ac_in_consume(s, i + 6);
+                        g_ev.kind = AT_EV_PASTE;
+                        (void)at_set_ev_text((const char *)(buf + 6), i - 6);
+                        at_in_consume(s, i + 6);
                         return 1;
                     }
                 }
                 if (!finalize_incomplete) {
                     return 0;
                 }
-                g_ev.kind = AC_EV_PASTE;
-                (void)ac_set_ev_text((const char *)(buf + 6), len - 6);
-                ac_in_consume(s, len);
+                g_ev.kind = AT_EV_PASTE;
+                (void)at_set_ev_text((const char *)(buf + 6), len - 6);
+                at_in_consume(s, len);
                 return 1;
             }
 
@@ -1432,37 +1436,37 @@ static int32_t ac_parse_next_from_buf(AcSession *s, int32_t finalize_incomplete)
                 int32_t row = (int32_t)buf[5] - 33;
                 if (col < 0) col = 0;
                 if (row < 0) row = 0;
-                g_ev.kind = AC_EV_MOUSE;
+                g_ev.kind = AT_EV_MOUSE;
                 g_ev.col = col;
                 g_ev.row = row;
                 g_ev.click_count = 1;
                 if (cb & 4) g_ev.mod_flags |= 1;
                 if (cb & 8) g_ev.mod_flags |= 4;
                 if (cb & 16) g_ev.mod_flags |= 2;
-                ac_fill_sides_from_session(s, &g_ev);
+                at_fill_sides_from_session(s, &g_ev);
 
                 int32_t low = cb & 3;
                 if (cb & 64) {
-                    if (low == 0) g_ev.mouse_kind = AC_MOUSE_SCROLL_UP;
-                    else if (low == 1) g_ev.mouse_kind = AC_MOUSE_SCROLL_DOWN;
-                    else if (low == 2) g_ev.mouse_kind = AC_MOUSE_SCROLL_LEFT;
-                    else g_ev.mouse_kind = AC_MOUSE_SCROLL_RIGHT;
+                    if (low == 0) g_ev.mouse_kind = AT_MOUSE_SCROLL_UP;
+                    else if (low == 1) g_ev.mouse_kind = AT_MOUSE_SCROLL_DOWN;
+                    else if (low == 2) g_ev.mouse_kind = AT_MOUSE_SCROLL_LEFT;
+                    else g_ev.mouse_kind = AT_MOUSE_SCROLL_RIGHT;
                 } else if (cb & 32) {
                     if (low == 3) {
-                        g_ev.mouse_kind = AC_MOUSE_MOVE;
+                        g_ev.mouse_kind = AT_MOUSE_MOVE;
                     } else {
-                        g_ev.mouse_kind = AC_MOUSE_DRAG;
-                        g_ev.mouse_button = low == 0 ? AC_BTN_LEFT : (low == 1 ? AC_BTN_MIDDLE : AC_BTN_RIGHT);
+                        g_ev.mouse_kind = AT_MOUSE_DRAG;
+                        g_ev.mouse_button = low == 0 ? AT_BTN_LEFT : (low == 1 ? AT_BTN_MIDDLE : AT_BTN_RIGHT);
                     }
                 } else if (low == 3) {
-                    g_ev.mouse_kind = AC_MOUSE_UP;
-                    g_ev.mouse_button = AC_BTN_LEFT;
+                    g_ev.mouse_kind = AT_MOUSE_UP;
+                    g_ev.mouse_button = AT_BTN_LEFT;
                 } else {
-                    g_ev.mouse_kind = AC_MOUSE_DOWN;
-                    g_ev.mouse_button = low == 0 ? AC_BTN_LEFT : (low == 1 ? AC_BTN_MIDDLE : AC_BTN_RIGHT);
-                    g_ev.click_count = ac_record_click(s, g_ev.mouse_button, col, row);
+                    g_ev.mouse_kind = AT_MOUSE_DOWN;
+                    g_ev.mouse_button = low == 0 ? AT_BTN_LEFT : (low == 1 ? AT_BTN_MIDDLE : AT_BTN_RIGHT);
+                    g_ev.click_count = at_record_click(s, g_ev.mouse_button, col, row);
                 }
-                ac_in_consume(s, 6);
+                at_in_consume(s, 6);
                 return 1;
             }
 
@@ -1478,10 +1482,10 @@ static int32_t ac_parse_next_from_buf(AcSession *s, int32_t finalize_incomplete)
                 if (!finalize_incomplete && len < 64) {
                     return 0;
                 }
-                g_ev.kind = AC_EV_KEY;
-                g_ev.key_code_tag = AC_KEY_UNKNOWN;
-                g_ev.key_kind = AC_KEY_PRESS;
-                ac_in_consume(s, len);
+                g_ev.kind = AT_EV_KEY;
+                g_ev.key_code_tag = AT_KEY_UNKNOWN;
+                g_ev.key_kind = AT_KEY_PRESS;
+                at_in_consume(s, len);
                 return 1;
             }
 
@@ -1500,61 +1504,61 @@ static int32_t ac_parse_next_from_buf(AcSession *s, int32_t finalize_incomplete)
                 if (sscanf(body + 1, "%d;%d;%d", &cb, &col1, &row1) == 3) {
                     int32_t col = col1 > 0 ? col1 - 1 : 0;
                     int32_t row = row1 > 0 ? row1 - 1 : 0;
-                    g_ev.kind = AC_EV_MOUSE;
+                    g_ev.kind = AT_EV_MOUSE;
                     g_ev.col = col;
                     g_ev.row = row;
                     g_ev.click_count = 1;
                     if (cb & 4) g_ev.mod_flags |= 1;
                     if (cb & 8) g_ev.mod_flags |= 4;
                     if (cb & 16) g_ev.mod_flags |= 2;
-                    ac_fill_sides_from_session(s, &g_ev);
+                    at_fill_sides_from_session(s, &g_ev);
 
                     int32_t btn_bits = cb & 3;
-                    int32_t btn = AC_BTN_LEFT;
+                    int32_t btn = AT_BTN_LEFT;
                     if (cb & 128) {
-                        btn = btn_bits == 0 ? AC_BTN_BACK : AC_BTN_FORWARD;
+                        btn = btn_bits == 0 ? AT_BTN_BACK : AT_BTN_FORWARD;
                     } else if (btn_bits == 0) {
-                        btn = AC_BTN_LEFT;
+                        btn = AT_BTN_LEFT;
                     } else if (btn_bits == 1) {
-                        btn = AC_BTN_MIDDLE;
+                        btn = AT_BTN_MIDDLE;
                     } else if (btn_bits == 2) {
-                        btn = AC_BTN_RIGHT;
+                        btn = AT_BTN_RIGHT;
                     }
 
                     if (cb & 64) {
-                        if (btn_bits == 0) g_ev.mouse_kind = AC_MOUSE_SCROLL_UP;
-                        else if (btn_bits == 1) g_ev.mouse_kind = AC_MOUSE_SCROLL_DOWN;
-                        else if (btn_bits == 2) g_ev.mouse_kind = AC_MOUSE_SCROLL_LEFT;
-                        else g_ev.mouse_kind = AC_MOUSE_SCROLL_RIGHT;
+                        if (btn_bits == 0) g_ev.mouse_kind = AT_MOUSE_SCROLL_UP;
+                        else if (btn_bits == 1) g_ev.mouse_kind = AT_MOUSE_SCROLL_DOWN;
+                        else if (btn_bits == 2) g_ev.mouse_kind = AT_MOUSE_SCROLL_LEFT;
+                        else g_ev.mouse_kind = AT_MOUSE_SCROLL_RIGHT;
                     } else if (cb & 32) {
                         if (btn_bits == 3 && !(cb & 128)) {
-                            g_ev.mouse_kind = AC_MOUSE_MOVE;
+                            g_ev.mouse_kind = AT_MOUSE_MOVE;
                         } else {
-                            g_ev.mouse_kind = AC_MOUSE_DRAG;
+                            g_ev.mouse_kind = AT_MOUSE_DRAG;
                             g_ev.mouse_button = btn;
                         }
                     } else if (final_ch == 'm') {
-                        g_ev.mouse_kind = AC_MOUSE_UP;
+                        g_ev.mouse_kind = AT_MOUSE_UP;
                         g_ev.mouse_button = btn;
                     } else {
-                        g_ev.mouse_kind = AC_MOUSE_DOWN;
+                        g_ev.mouse_kind = AT_MOUSE_DOWN;
                         g_ev.mouse_button = btn;
-                        g_ev.click_count = ac_record_click(s, btn, col, row);
+                        g_ev.click_count = at_record_click(s, btn, col, row);
                     }
-                    ac_in_consume(s, final_idx + 1);
+                    at_in_consume(s, final_idx + 1);
                     return 1;
                 }
             }
 
             // Focus events: ESC [ I / ESC [ O
             if (body_len == 0 && final_ch == 'I') {
-                g_ev.kind = AC_EV_FOCUS_GAINED;
-                ac_in_consume(s, final_idx + 1);
+                g_ev.kind = AT_EV_FOCUS_GAINED;
+                at_in_consume(s, final_idx + 1);
                 return 1;
             }
             if (body_len == 0 && final_ch == 'O') {
-                g_ev.kind = AC_EV_FOCUS_LOST;
-                ac_in_consume(s, final_idx + 1);
+                g_ev.kind = AT_EV_FOCUS_LOST;
+                at_in_consume(s, final_idx + 1);
                 return 1;
             }
 
@@ -1574,65 +1578,65 @@ static int32_t ac_parse_next_from_buf(AcSession *s, int32_t finalize_incomplete)
                     }
                 }
 
-                g_ev.kind = AC_EV_KEY;
-                g_ev.key_kind = ev_type == 2 ? AC_KEY_REPEAT : (ev_type == 3 ? AC_KEY_RELEASE : AC_KEY_PRESS);
-                g_ev.mod_flags = ac_xterm_mod_flags(mod_param);
+                g_ev.kind = AT_EV_KEY;
+                g_ev.key_kind = ev_type == 2 ? AT_KEY_REPEAT : (ev_type == 3 ? AT_KEY_RELEASE : AT_KEY_PRESS);
+                g_ev.mod_flags = at_xterm_mod_flags(mod_param);
 
                 int32_t mod_key = 0;
                 switch (code) {
-                    case 57441: mod_key = AC_MODKEY_LEFT_SHIFT; break;
-                    case 57442: mod_key = AC_MODKEY_LEFT_CTRL; break;
-                    case 57443: mod_key = AC_MODKEY_LEFT_ALT; break;
-                    case 57444: mod_key = AC_MODKEY_LEFT_META; break;
-                    case 57447: mod_key = AC_MODKEY_RIGHT_SHIFT; break;
-                    case 57448: mod_key = AC_MODKEY_RIGHT_CTRL; break;
-                    case 57449: mod_key = AC_MODKEY_RIGHT_ALT; break;
-                    case 57450: mod_key = AC_MODKEY_RIGHT_META; break;
+                    case 57441: mod_key = AT_MODKEY_LEFT_SHIFT; break;
+                    case 57442: mod_key = AT_MODKEY_LEFT_CTRL; break;
+                    case 57443: mod_key = AT_MODKEY_LEFT_ALT; break;
+                    case 57444: mod_key = AT_MODKEY_LEFT_META; break;
+                    case 57447: mod_key = AT_MODKEY_RIGHT_SHIFT; break;
+                    case 57448: mod_key = AT_MODKEY_RIGHT_CTRL; break;
+                    case 57449: mod_key = AT_MODKEY_RIGHT_ALT; break;
+                    case 57450: mod_key = AT_MODKEY_RIGHT_META; break;
                     default: break;
                 }
 
                 if (mod_key != 0) {
-                    int32_t is_down = (g_ev.key_kind != AC_KEY_RELEASE) ? 1 : 0;
-                    ac_update_tracked_mod(s, mod_key, is_down);
+                    int32_t is_down = (g_ev.key_kind != AT_KEY_RELEASE) ? 1 : 0;
+                    at_update_tracked_mod(s, mod_key, is_down);
                     // Reflect the pressed modifier in mod_flags as well if pressed
                     if (is_down) {
-                        if (mod_key == AC_MODKEY_LEFT_SHIFT || mod_key == AC_MODKEY_RIGHT_SHIFT) g_ev.mod_flags |= 1;
-                        if (mod_key == AC_MODKEY_LEFT_CTRL || mod_key == AC_MODKEY_RIGHT_CTRL) g_ev.mod_flags |= 2;
-                        if (mod_key == AC_MODKEY_LEFT_ALT || mod_key == AC_MODKEY_RIGHT_ALT) g_ev.mod_flags |= 4;
-                        if (mod_key == AC_MODKEY_LEFT_META || mod_key == AC_MODKEY_RIGHT_META) g_ev.mod_flags |= 8;
+                        if (mod_key == AT_MODKEY_LEFT_SHIFT || mod_key == AT_MODKEY_RIGHT_SHIFT) g_ev.mod_flags |= 1;
+                        if (mod_key == AT_MODKEY_LEFT_CTRL || mod_key == AT_MODKEY_RIGHT_CTRL) g_ev.mod_flags |= 2;
+                        if (mod_key == AT_MODKEY_LEFT_ALT || mod_key == AT_MODKEY_RIGHT_ALT) g_ev.mod_flags |= 4;
+                        if (mod_key == AT_MODKEY_LEFT_META || mod_key == AT_MODKEY_RIGHT_META) g_ev.mod_flags |= 8;
                     }
-                    g_ev.key_code_tag = AC_KEY_MODIFIER;
+                    g_ev.key_code_tag = AT_KEY_MODIFIER;
                     g_ev.key_code_arg = mod_key;
-                    ac_fill_sides_from_session(s, &g_ev);
+                    at_fill_sides_from_session(s, &g_ev);
                 } else {
-                    ac_fill_sides_from_session(s, &g_ev);
+                    at_fill_sides_from_session(s, &g_ev);
                     switch (code) {
-                        case 13: g_ev.key_code_tag = AC_KEY_ENTER; break;
+                        case 13: g_ev.key_code_tag = AT_KEY_ENTER; break;
                         case 9:
-                            g_ev.key_code_tag = (g_ev.mod_flags & 1) ? AC_KEY_BACKTAB : AC_KEY_TAB;
+                            g_ev.key_code_tag = (g_ev.mod_flags & 1) ? AT_KEY_BACKTAB : AT_KEY_TAB;
                             break;
-                        case 27: g_ev.key_code_tag = AC_KEY_ESC; break;
-                        case 127: g_ev.key_code_tag = AC_KEY_BACKSPACE; break;
-                        case 57358: g_ev.key_code_tag = AC_KEY_CAPS_LOCK; break;
-                        case 57359: g_ev.key_code_tag = AC_KEY_SCROLL_LOCK; break;
-                        case 57360: g_ev.key_code_tag = AC_KEY_NUM_LOCK; break;
-                        case 57361: g_ev.key_code_tag = AC_KEY_PRINT_SCREEN; break;
-                        case 57362: g_ev.key_code_tag = AC_KEY_PAUSE; break;
-                        case 57363: g_ev.key_code_tag = AC_KEY_MENU; break;
+                        case 27: g_ev.key_code_tag = AT_KEY_ESC; break;
+                        case 127: g_ev.key_code_tag = AT_KEY_BACKSPACE; break;
+                        case 57358: g_ev.key_code_tag = AT_KEY_CAPS_LOCK; break;
+                        case 57359: g_ev.key_code_tag = AT_KEY_SCROLL_LOCK; break;
+                        case 57360: g_ev.key_code_tag = AT_KEY_NUM_LOCK; break;
+                        case 57361: g_ev.key_code_tag = AT_KEY_PRINT_SCREEN; break;
+                        case 57362: g_ev.key_code_tag = AT_KEY_PAUSE; break;
+                        case 57363: g_ev.key_code_tag = AT_KEY_MENU; break;
                         default: {
                             if (code > 0 && code <= 0x10FFFF) {
                                 char utf8[4];
-                                size_t ulen = ac_encode_utf8((uint32_t)code, utf8);
-                                g_ev.key_code_tag = AC_KEY_CHAR;
-                                (void)ac_set_ev_text(utf8, ulen);
+                                size_t ulen = at_encode_utf8((uint32_t)code, utf8);
+                                g_ev.key_code_tag = AT_KEY_CHAR;
+                                (void)at_set_ev_text(utf8, ulen);
                             } else {
-                                g_ev.key_code_tag = AC_KEY_UNKNOWN;
+                                g_ev.key_code_tag = AT_KEY_UNKNOWN;
                             }
                             break;
                         }
                     }
                 }
-                ac_in_consume(s, final_idx + 1);
+                at_in_consume(s, final_idx + 1);
                 return 1;
             }
 
@@ -1652,58 +1656,58 @@ static int32_t ac_parse_next_from_buf(AcSession *s, int32_t finalize_incomplete)
                 }
             }
 
-            g_ev.kind = AC_EV_KEY;
-            g_ev.key_kind = ev_type == 2 ? AC_KEY_REPEAT : (ev_type == 3 ? AC_KEY_RELEASE : AC_KEY_PRESS);
-            g_ev.mod_flags = ac_xterm_mod_flags(p2);
-            ac_fill_sides_from_session(s, &g_ev);
+            g_ev.kind = AT_EV_KEY;
+            g_ev.key_kind = ev_type == 2 ? AT_KEY_REPEAT : (ev_type == 3 ? AT_KEY_RELEASE : AT_KEY_PRESS);
+            g_ev.mod_flags = at_xterm_mod_flags(p2);
+            at_fill_sides_from_session(s, &g_ev);
 
             switch (final_ch) {
-                case 'A': g_ev.key_code_tag = AC_KEY_UP; break;
-                case 'B': g_ev.key_code_tag = AC_KEY_DOWN; break;
-                case 'C': g_ev.key_code_tag = AC_KEY_RIGHT; break;
-                case 'D': g_ev.key_code_tag = AC_KEY_LEFT; break;
-                case 'H': g_ev.key_code_tag = AC_KEY_HOME; break;
-                case 'F': g_ev.key_code_tag = AC_KEY_END; break;
+                case 'A': g_ev.key_code_tag = AT_KEY_UP; break;
+                case 'B': g_ev.key_code_tag = AT_KEY_DOWN; break;
+                case 'C': g_ev.key_code_tag = AT_KEY_RIGHT; break;
+                case 'D': g_ev.key_code_tag = AT_KEY_LEFT; break;
+                case 'H': g_ev.key_code_tag = AT_KEY_HOME; break;
+                case 'F': g_ev.key_code_tag = AT_KEY_END; break;
                 case 'Z':
-                    g_ev.key_code_tag = AC_KEY_BACKTAB;
+                    g_ev.key_code_tag = AT_KEY_BACKTAB;
                     g_ev.mod_flags |= 1;
-                    ac_fill_sides_from_session(s, &g_ev);
+                    at_fill_sides_from_session(s, &g_ev);
                     break;
-                case 'P': g_ev.key_code_tag = AC_KEY_FUNCTION; g_ev.key_code_arg = 1; break;
-                case 'Q': g_ev.key_code_tag = AC_KEY_FUNCTION; g_ev.key_code_arg = 2; break;
-                case 'R': g_ev.key_code_tag = AC_KEY_FUNCTION; g_ev.key_code_arg = 3; break;
-                case 'S': g_ev.key_code_tag = AC_KEY_FUNCTION; g_ev.key_code_arg = 4; break;
+                case 'P': g_ev.key_code_tag = AT_KEY_FUNCTION; g_ev.key_code_arg = 1; break;
+                case 'Q': g_ev.key_code_tag = AT_KEY_FUNCTION; g_ev.key_code_arg = 2; break;
+                case 'R': g_ev.key_code_tag = AT_KEY_FUNCTION; g_ev.key_code_arg = 3; break;
+                case 'S': g_ev.key_code_tag = AT_KEY_FUNCTION; g_ev.key_code_arg = 4; break;
                 case '~': {
                     switch (p1) {
                         case 1:
-                        case 7: g_ev.key_code_tag = AC_KEY_HOME; break;
-                        case 2: g_ev.key_code_tag = AC_KEY_INSERT; break;
-                        case 3: g_ev.key_code_tag = AC_KEY_DELETE; break;
+                        case 7: g_ev.key_code_tag = AT_KEY_HOME; break;
+                        case 2: g_ev.key_code_tag = AT_KEY_INSERT; break;
+                        case 3: g_ev.key_code_tag = AT_KEY_DELETE; break;
                         case 4:
-                        case 8: g_ev.key_code_tag = AC_KEY_END; break;
-                        case 5: g_ev.key_code_tag = AC_KEY_PAGE_UP; break;
-                        case 6: g_ev.key_code_tag = AC_KEY_PAGE_DOWN; break;
-                        case 11: g_ev.key_code_tag = AC_KEY_FUNCTION; g_ev.key_code_arg = 1; break;
-                        case 12: g_ev.key_code_tag = AC_KEY_FUNCTION; g_ev.key_code_arg = 2; break;
-                        case 13: g_ev.key_code_tag = AC_KEY_FUNCTION; g_ev.key_code_arg = 3; break;
-                        case 14: g_ev.key_code_tag = AC_KEY_FUNCTION; g_ev.key_code_arg = 4; break;
-                        case 15: g_ev.key_code_tag = AC_KEY_FUNCTION; g_ev.key_code_arg = 5; break;
-                        case 17: g_ev.key_code_tag = AC_KEY_FUNCTION; g_ev.key_code_arg = 6; break;
-                        case 18: g_ev.key_code_tag = AC_KEY_FUNCTION; g_ev.key_code_arg = 7; break;
-                        case 19: g_ev.key_code_tag = AC_KEY_FUNCTION; g_ev.key_code_arg = 8; break;
-                        case 20: g_ev.key_code_tag = AC_KEY_FUNCTION; g_ev.key_code_arg = 9; break;
-                        case 21: g_ev.key_code_tag = AC_KEY_FUNCTION; g_ev.key_code_arg = 10; break;
-                        case 23: g_ev.key_code_tag = AC_KEY_FUNCTION; g_ev.key_code_arg = 11; break;
-                        case 24: g_ev.key_code_tag = AC_KEY_FUNCTION; g_ev.key_code_arg = 12; break;
-                        default: g_ev.key_code_tag = AC_KEY_UNKNOWN; break;
+                        case 8: g_ev.key_code_tag = AT_KEY_END; break;
+                        case 5: g_ev.key_code_tag = AT_KEY_PAGE_UP; break;
+                        case 6: g_ev.key_code_tag = AT_KEY_PAGE_DOWN; break;
+                        case 11: g_ev.key_code_tag = AT_KEY_FUNCTION; g_ev.key_code_arg = 1; break;
+                        case 12: g_ev.key_code_tag = AT_KEY_FUNCTION; g_ev.key_code_arg = 2; break;
+                        case 13: g_ev.key_code_tag = AT_KEY_FUNCTION; g_ev.key_code_arg = 3; break;
+                        case 14: g_ev.key_code_tag = AT_KEY_FUNCTION; g_ev.key_code_arg = 4; break;
+                        case 15: g_ev.key_code_tag = AT_KEY_FUNCTION; g_ev.key_code_arg = 5; break;
+                        case 17: g_ev.key_code_tag = AT_KEY_FUNCTION; g_ev.key_code_arg = 6; break;
+                        case 18: g_ev.key_code_tag = AT_KEY_FUNCTION; g_ev.key_code_arg = 7; break;
+                        case 19: g_ev.key_code_tag = AT_KEY_FUNCTION; g_ev.key_code_arg = 8; break;
+                        case 20: g_ev.key_code_tag = AT_KEY_FUNCTION; g_ev.key_code_arg = 9; break;
+                        case 21: g_ev.key_code_tag = AT_KEY_FUNCTION; g_ev.key_code_arg = 10; break;
+                        case 23: g_ev.key_code_tag = AT_KEY_FUNCTION; g_ev.key_code_arg = 11; break;
+                        case 24: g_ev.key_code_tag = AT_KEY_FUNCTION; g_ev.key_code_arg = 12; break;
+                        default: g_ev.key_code_tag = AT_KEY_UNKNOWN; break;
                     }
                     break;
                 }
                 default:
-                    g_ev.key_code_tag = AC_KEY_UNKNOWN;
+                    g_ev.key_code_tag = AT_KEY_UNKNOWN;
                     break;
             }
-            ac_in_consume(s, final_idx + 1);
+            at_in_consume(s, final_idx + 1);
             return 1;
         }
 
@@ -1713,117 +1717,117 @@ static int32_t ac_parse_next_from_buf(AcSession *s, int32_t finalize_incomplete)
                 if (!finalize_incomplete) {
                     return 0;
                 }
-                g_ev.kind = AC_EV_KEY;
-                g_ev.key_code_tag = AC_KEY_CHAR;
-                g_ev.key_kind = AC_KEY_PRESS;
+                g_ev.kind = AT_EV_KEY;
+                g_ev.key_code_tag = AT_KEY_CHAR;
+                g_ev.key_kind = AT_KEY_PRESS;
                 g_ev.mod_flags = 4; // Alt+O
-                ac_fill_sides_from_session(s, &g_ev);
-                (void)ac_set_ev_text("O", 1);
-                ac_in_consume(s, 2);
+                at_fill_sides_from_session(s, &g_ev);
+                (void)at_set_ev_text("O", 1);
+                at_in_consume(s, 2);
                 return 1;
             }
-            g_ev.kind = AC_EV_KEY;
-            g_ev.key_kind = AC_KEY_PRESS;
+            g_ev.kind = AT_EV_KEY;
+            g_ev.key_kind = AT_KEY_PRESS;
             switch (buf[2]) {
-                case 'P': g_ev.key_code_tag = AC_KEY_FUNCTION; g_ev.key_code_arg = 1; break;
-                case 'Q': g_ev.key_code_tag = AC_KEY_FUNCTION; g_ev.key_code_arg = 2; break;
-                case 'R': g_ev.key_code_tag = AC_KEY_FUNCTION; g_ev.key_code_arg = 3; break;
-                case 'S': g_ev.key_code_tag = AC_KEY_FUNCTION; g_ev.key_code_arg = 4; break;
-                case 'A': g_ev.key_code_tag = AC_KEY_UP; break;
-                case 'B': g_ev.key_code_tag = AC_KEY_DOWN; break;
-                case 'C': g_ev.key_code_tag = AC_KEY_RIGHT; break;
-                case 'D': g_ev.key_code_tag = AC_KEY_LEFT; break;
-                case 'H': g_ev.key_code_tag = AC_KEY_HOME; break;
-                case 'F': g_ev.key_code_tag = AC_KEY_END; break;
-                default: g_ev.key_code_tag = AC_KEY_UNKNOWN; break;
+                case 'P': g_ev.key_code_tag = AT_KEY_FUNCTION; g_ev.key_code_arg = 1; break;
+                case 'Q': g_ev.key_code_tag = AT_KEY_FUNCTION; g_ev.key_code_arg = 2; break;
+                case 'R': g_ev.key_code_tag = AT_KEY_FUNCTION; g_ev.key_code_arg = 3; break;
+                case 'S': g_ev.key_code_tag = AT_KEY_FUNCTION; g_ev.key_code_arg = 4; break;
+                case 'A': g_ev.key_code_tag = AT_KEY_UP; break;
+                case 'B': g_ev.key_code_tag = AT_KEY_DOWN; break;
+                case 'C': g_ev.key_code_tag = AT_KEY_RIGHT; break;
+                case 'D': g_ev.key_code_tag = AT_KEY_LEFT; break;
+                case 'H': g_ev.key_code_tag = AT_KEY_HOME; break;
+                case 'F': g_ev.key_code_tag = AT_KEY_END; break;
+                default: g_ev.key_code_tag = AT_KEY_UNKNOWN; break;
             }
-            ac_in_consume(s, 3);
+            at_in_consume(s, 3);
             return 1;
         }
 
         // 1c. Alt + key (ESC followed by UTF-8 char or control byte)
-        size_t ulen = ac_utf8_expected_len(b1);
+        size_t ulen = at_utf8_expected_len(b1);
         if (1 + ulen > len) {
             if (!finalize_incomplete) {
                 return 0;
             }
             ulen = len - 1;
         }
-        g_ev.kind = AC_EV_KEY;
-        g_ev.key_kind = AC_KEY_PRESS;
+        g_ev.kind = AT_EV_KEY;
+        g_ev.key_kind = AT_KEY_PRESS;
         g_ev.mod_flags = 4; // Alt
         if (b1 == '\r' || b1 == '\n') {
-            g_ev.key_code_tag = AC_KEY_ENTER;
+            g_ev.key_code_tag = AT_KEY_ENTER;
         } else if (b1 == '\t') {
-            g_ev.key_code_tag = AC_KEY_TAB;
+            g_ev.key_code_tag = AT_KEY_TAB;
         } else if (b1 == 0x7F || b1 == 0x08) {
-            g_ev.key_code_tag = AC_KEY_BACKSPACE;
+            g_ev.key_code_tag = AT_KEY_BACKSPACE;
         } else if (b1 >= 1 && b1 <= 26) {
             char ch = (char)('a' + (b1 - 1));
             g_ev.mod_flags |= 2; // Ctrl+Alt
-            g_ev.key_code_tag = AC_KEY_CHAR;
-            (void)ac_set_ev_text(&ch, 1);
+            g_ev.key_code_tag = AT_KEY_CHAR;
+            (void)at_set_ev_text(&ch, 1);
         } else {
-            g_ev.key_code_tag = AC_KEY_CHAR;
-            (void)ac_set_ev_text((const char *)(buf + 1), ulen);
+            g_ev.key_code_tag = AT_KEY_CHAR;
+            (void)at_set_ev_text((const char *)(buf + 1), ulen);
         }
-        ac_fill_sides_from_session(s, &g_ev);
-        ac_in_consume(s, 1 + ulen);
+        at_fill_sides_from_session(s, &g_ev);
+        at_in_consume(s, 1 + ulen);
         return 1;
     }
 
     // 2. Single-byte control characters
-    g_ev.kind = AC_EV_KEY;
-    g_ev.key_kind = AC_KEY_PRESS;
+    g_ev.kind = AT_EV_KEY;
+    g_ev.key_kind = AT_KEY_PRESS;
 
     if (b0 == 0x00) {
-        g_ev.key_code_tag = AC_KEY_NULL;
+        g_ev.key_code_tag = AT_KEY_NULL;
         g_ev.mod_flags = 2; // Ctrl+Space / Ctrl+@
-        ac_fill_sides_from_session(s, &g_ev);
-        ac_in_consume(s, 1);
+        at_fill_sides_from_session(s, &g_ev);
+        at_in_consume(s, 1);
         return 1;
     }
     if (b0 == '\r' || b0 == '\n') {
-        g_ev.key_code_tag = AC_KEY_ENTER;
-        ac_in_consume(s, 1);
+        g_ev.key_code_tag = AT_KEY_ENTER;
+        at_in_consume(s, 1);
         return 1;
     }
     if (b0 == '\t') {
-        g_ev.key_code_tag = AC_KEY_TAB;
-        ac_in_consume(s, 1);
+        g_ev.key_code_tag = AT_KEY_TAB;
+        at_in_consume(s, 1);
         return 1;
     }
     if (b0 == 0x7F || b0 == 0x08) {
-        g_ev.key_code_tag = AC_KEY_BACKSPACE;
-        ac_in_consume(s, 1);
+        g_ev.key_code_tag = AT_KEY_BACKSPACE;
+        at_in_consume(s, 1);
         return 1;
     }
     if (b0 >= 1 && b0 <= 26) {
         char ch = (char)('a' + (b0 - 1));
-        g_ev.key_code_tag = AC_KEY_CHAR;
+        g_ev.key_code_tag = AT_KEY_CHAR;
         g_ev.mod_flags = 2; // Ctrl
-        ac_fill_sides_from_session(s, &g_ev);
-        (void)ac_set_ev_text(&ch, 1);
-        ac_in_consume(s, 1);
+        at_fill_sides_from_session(s, &g_ev);
+        (void)at_set_ev_text(&ch, 1);
+        at_in_consume(s, 1);
         return 1;
     }
 
     // 3. Ordinary UTF-8 character
-    size_t ulen = ac_utf8_expected_len(b0);
+    size_t ulen = at_utf8_expected_len(b0);
     if (ulen > len) {
         if (!finalize_incomplete) {
             return 0;
         }
         ulen = len;
     }
-    g_ev.key_code_tag = AC_KEY_CHAR;
-    (void)ac_set_ev_text((const char *)buf, ulen);
-    ac_in_consume(s, ulen);
+    g_ev.key_code_tag = AT_KEY_CHAR;
+    (void)at_set_ev_text((const char *)buf, ulen);
+    at_in_consume(s, ulen);
     return 1;
 }
 
 #ifdef _WIN32
-static void ac_win32_fill_modifiers(AcSession *s, DWORD state, AcEventData *ev) {
+static void at_win32_fill_modifiers(AtSession *s, DWORD state, AtEventData *ev) {
     int32_t shift_down = (state & SHIFT_PRESSED) != 0;
     int32_t lctrl = (state & LEFT_CTRL_PRESSED) != 0;
     int32_t rctrl = (state & RIGHT_CTRL_PRESSED) != 0;
@@ -1835,18 +1839,18 @@ static void ac_win32_fill_modifiers(AcSession *s, DWORD state, AcEventData *ev) 
     if (lctrl || rctrl) ev->mod_flags |= 2;
     if (lalt || ralt) ev->mod_flags |= 4;
 
-    ev->shift_side = ac_side_from_pair(s->left_shift_down, s->right_shift_down, shift_down);
-    ev->ctrl_side = ac_side_from_pair(lctrl, rctrl, lctrl || rctrl);
-    ev->alt_side = ac_side_from_pair(lalt, ralt, lalt || ralt);
-    ev->meta_side = AC_SIDE_UNPRESSED;
+    ev->shift_side = at_side_from_pair(s->left_shift_down, s->right_shift_down, shift_down);
+    ev->ctrl_side = at_side_from_pair(lctrl, rctrl, lctrl || rctrl);
+    ev->alt_side = at_side_from_pair(lalt, ralt, lalt || ralt);
+    ev->meta_side = AT_SIDE_UNPRESSED;
 }
 
-static int32_t ac_win32_poll_event(AcSession *s, int64_t timeout_ms) {
-    int64_t start_ms = ac_monotonic_ms();
+static int32_t at_win32_poll_event(AtSession *s, int64_t timeout_ms) {
+    int64_t start_ms = at_monotonic_ms();
     for (;;) {
         DWORD wait_ms = INFINITE;
         if (timeout_ms >= 0) {
-            int64_t elapsed = ac_monotonic_ms() - start_ms;
+            int64_t elapsed = at_monotonic_ms() - start_ms;
             int64_t rem = timeout_ms - elapsed;
             if (rem <= 0) {
                 wait_ms = 0;
@@ -1859,58 +1863,58 @@ static int32_t ac_win32_poll_event(AcSession *s, int64_t timeout_ms) {
             return 0;
         }
         if (wrc != WAIT_OBJECT_0) {
-            ac_set_error(AC_ERR_IO, "WaitForSingleObject failed on console stdin");
-            return -AC_ERR_IO;
+            at_set_error(AT_ERR_IO, "WaitForSingleObject failed on console stdin");
+            return -AT_ERR_IO;
         }
         INPUT_RECORD rec;
         DWORD count = 0;
         if (!ReadConsoleInputW(s->h_in, &rec, 1, &count) || count == 0) {
-            ac_set_error(AC_ERR_IO, "ReadConsoleInputW failed");
-            return -AC_ERR_IO;
+            at_set_error(AT_ERR_IO, "ReadConsoleInputW failed");
+            return -AT_ERR_IO;
         }
 
-        ac_reset_ev();
+        at_reset_ev();
         if (rec.EventType == WINDOW_BUFFER_SIZE_EVENT) {
             int32_t cols = 0, rows = 0;
-            if (ac_query_size((int64_t)(s - g_sessions) + 1, &cols, &rows) != 0) {
+            if (at_query_size((int64_t)(s - g_sessions) + 1, &cols, &rows) != 0) {
                 cols = rec.Event.WindowBufferSizeEvent.dwSize.X;
                 rows = rec.Event.WindowBufferSizeEvent.dwSize.Y;
             }
-            g_ev.kind = AC_EV_RESIZE;
+            g_ev.kind = AT_EV_RESIZE;
             g_ev.col = cols;
             g_ev.row = rows;
             return 1;
         }
         if (rec.EventType == FOCUS_EVENT) {
-            g_ev.kind = rec.Event.FocusEvent.bSetFocus ? AC_EV_FOCUS_GAINED : AC_EV_FOCUS_LOST;
+            g_ev.kind = rec.Event.FocusEvent.bSetFocus ? AT_EV_FOCUS_GAINED : AT_EV_FOCUS_LOST;
             return 1;
         }
         if (rec.EventType == MOUSE_EVENT) {
             MOUSE_EVENT_RECORD me = rec.Event.MouseEvent;
-            g_ev.kind = AC_EV_MOUSE;
+            g_ev.kind = AT_EV_MOUSE;
             g_ev.col = me.dwMousePosition.X >= 0 ? (int32_t)me.dwMousePosition.X : 0;
             g_ev.row = me.dwMousePosition.Y >= 0 ? (int32_t)me.dwMousePosition.Y : 0;
             g_ev.click_count = 1;
-            ac_win32_fill_modifiers(s, me.dwControlKeyState, &g_ev);
+            at_win32_fill_modifiers(s, me.dwControlKeyState, &g_ev);
 
             if (me.dwEventFlags == MOUSE_WHEELED) {
                 int16_t delta = (int16_t)HIWORD(me.dwButtonState);
-                g_ev.mouse_kind = delta >= 0 ? AC_MOUSE_SCROLL_UP : AC_MOUSE_SCROLL_DOWN;
+                g_ev.mouse_kind = delta >= 0 ? AT_MOUSE_SCROLL_UP : AT_MOUSE_SCROLL_DOWN;
                 return 1;
             }
             if (me.dwEventFlags == MOUSE_HWHEELED) {
                 int16_t delta = (int16_t)HIWORD(me.dwButtonState);
-                g_ev.mouse_kind = delta >= 0 ? AC_MOUSE_SCROLL_RIGHT : AC_MOUSE_SCROLL_LEFT;
+                g_ev.mouse_kind = delta >= 0 ? AT_MOUSE_SCROLL_RIGHT : AT_MOUSE_SCROLL_LEFT;
                 return 1;
             }
             if (me.dwEventFlags == MOUSE_MOVED) {
                 if (me.dwButtonState != 0) {
-                    g_ev.mouse_kind = AC_MOUSE_DRAG;
-                    if (me.dwButtonState & FROM_LEFT_1ST_BUTTON_PRESSED) g_ev.mouse_button = AC_BTN_LEFT;
-                    else if (me.dwButtonState & RIGHTMOST_BUTTON_PRESSED) g_ev.mouse_button = AC_BTN_RIGHT;
-                    else g_ev.mouse_button = AC_BTN_MIDDLE;
+                    g_ev.mouse_kind = AT_MOUSE_DRAG;
+                    if (me.dwButtonState & FROM_LEFT_1ST_BUTTON_PRESSED) g_ev.mouse_button = AT_BTN_LEFT;
+                    else if (me.dwButtonState & RIGHTMOST_BUTTON_PRESSED) g_ev.mouse_button = AT_BTN_RIGHT;
+                    else g_ev.mouse_button = AT_BTN_MIDDLE;
                 } else {
-                    g_ev.mouse_kind = AC_MOUSE_MOVE;
+                    g_ev.mouse_kind = AT_MOUSE_MOVE;
                 }
                 return 1;
             }
@@ -1919,20 +1923,20 @@ static int32_t ac_win32_poll_event(AcSession *s, int64_t timeout_ms) {
             DWORD cur = me.dwButtonState;
             s->last_mouse_buttons = cur;
             DWORD changed = prev ^ cur;
-            int32_t btn = AC_BTN_LEFT;
-            if (changed & FROM_LEFT_1ST_BUTTON_PRESSED) btn = AC_BTN_LEFT;
-            else if (changed & RIGHTMOST_BUTTON_PRESSED) btn = AC_BTN_RIGHT;
-            else if (changed & FROM_LEFT_2ND_BUTTON_PRESSED) btn = AC_BTN_MIDDLE;
-            else if (changed & FROM_LEFT_3RD_BUTTON_PRESSED) btn = AC_BTN_BACK;
-            else if (changed & FROM_LEFT_4TH_BUTTON_PRESSED) btn = AC_BTN_FORWARD;
-            else if (me.dwEventFlags == DOUBLE_CLICK) btn = AC_BTN_LEFT;
+            int32_t btn = AT_BTN_LEFT;
+            if (changed & FROM_LEFT_1ST_BUTTON_PRESSED) btn = AT_BTN_LEFT;
+            else if (changed & RIGHTMOST_BUTTON_PRESSED) btn = AT_BTN_RIGHT;
+            else if (changed & FROM_LEFT_2ND_BUTTON_PRESSED) btn = AT_BTN_MIDDLE;
+            else if (changed & FROM_LEFT_3RD_BUTTON_PRESSED) btn = AT_BTN_BACK;
+            else if (changed & FROM_LEFT_4TH_BUTTON_PRESSED) btn = AT_BTN_FORWARD;
+            else if (me.dwEventFlags == DOUBLE_CLICK) btn = AT_BTN_LEFT;
 
             if (me.dwEventFlags == DOUBLE_CLICK || (cur & changed)) {
-                g_ev.mouse_kind = AC_MOUSE_DOWN;
+                g_ev.mouse_kind = AT_MOUSE_DOWN;
                 g_ev.mouse_button = btn;
-                g_ev.click_count = (me.dwEventFlags == DOUBLE_CLICK) ? 2 : ac_record_click(s, btn, g_ev.col, g_ev.row);
+                g_ev.click_count = (me.dwEventFlags == DOUBLE_CLICK) ? 2 : at_record_click(s, btn, g_ev.col, g_ev.row);
             } else {
-                g_ev.mouse_kind = AC_MOUSE_UP;
+                g_ev.mouse_kind = AT_MOUSE_UP;
                 g_ev.mouse_button = btn;
             }
             return 1;
@@ -1952,11 +1956,11 @@ static int32_t ac_win32_poll_event(AcSession *s, int64_t timeout_ms) {
                     if (timeout_ms == 0) return 0;
                     continue;
                 }
-                g_ev.kind = AC_EV_KEY;
-                g_ev.key_kind = is_down ? AC_KEY_PRESS : AC_KEY_RELEASE;
-                g_ev.key_code_tag = AC_KEY_MODIFIER;
-                g_ev.key_code_arg = is_right ? AC_MODKEY_RIGHT_SHIFT : AC_MODKEY_LEFT_SHIFT;
-                ac_win32_fill_modifiers(s, state, &g_ev);
+                g_ev.kind = AT_EV_KEY;
+                g_ev.key_kind = is_down ? AT_KEY_PRESS : AT_KEY_RELEASE;
+                g_ev.key_code_tag = AT_KEY_MODIFIER;
+                g_ev.key_code_arg = is_right ? AT_MODKEY_RIGHT_SHIFT : AT_MODKEY_LEFT_SHIFT;
+                at_win32_fill_modifiers(s, state, &g_ev);
                 return 1;
             }
             if (vk == VK_CONTROL || vk == VK_MENU || vk == VK_LWIN || vk == VK_RWIN) {
@@ -1965,14 +1969,14 @@ static int32_t ac_win32_poll_event(AcSession *s, int64_t timeout_ms) {
                     continue;
                 }
                 int32_t enhanced = (state & ENHANCED_KEY) != 0;
-                g_ev.kind = AC_EV_KEY;
-                g_ev.key_kind = is_down ? AC_KEY_PRESS : AC_KEY_RELEASE;
-                g_ev.key_code_tag = AC_KEY_MODIFIER;
-                if (vk == VK_CONTROL) g_ev.key_code_arg = enhanced ? AC_MODKEY_RIGHT_CTRL : AC_MODKEY_LEFT_CTRL;
-                else if (vk == VK_MENU) g_ev.key_code_arg = enhanced ? AC_MODKEY_RIGHT_ALT : AC_MODKEY_LEFT_ALT;
-                else if (vk == VK_LWIN) g_ev.key_code_arg = AC_MODKEY_LEFT_META;
-                else g_ev.key_code_arg = AC_MODKEY_RIGHT_META;
-                ac_win32_fill_modifiers(s, state, &g_ev);
+                g_ev.kind = AT_EV_KEY;
+                g_ev.key_kind = is_down ? AT_KEY_PRESS : AT_KEY_RELEASE;
+                g_ev.key_code_tag = AT_KEY_MODIFIER;
+                if (vk == VK_CONTROL) g_ev.key_code_arg = enhanced ? AT_MODKEY_RIGHT_CTRL : AT_MODKEY_LEFT_CTRL;
+                else if (vk == VK_MENU) g_ev.key_code_arg = enhanced ? AT_MODKEY_RIGHT_ALT : AT_MODKEY_LEFT_ALT;
+                else if (vk == VK_LWIN) g_ev.key_code_arg = AT_MODKEY_LEFT_META;
+                else g_ev.key_code_arg = AT_MODKEY_RIGHT_META;
+                at_win32_fill_modifiers(s, state, &g_ev);
                 return 1;
             }
 
@@ -1981,9 +1985,9 @@ static int32_t ac_win32_poll_event(AcSession *s, int64_t timeout_ms) {
                 continue;
             }
 
-            g_ev.kind = AC_EV_KEY;
-            g_ev.key_kind = is_down ? (ke.wRepeatCount > 1 ? AC_KEY_REPEAT : AC_KEY_PRESS) : AC_KEY_RELEASE;
-            ac_win32_fill_modifiers(s, state, &g_ev);
+            g_ev.kind = AT_EV_KEY;
+            g_ev.key_kind = is_down ? (ke.wRepeatCount > 1 ? AT_KEY_REPEAT : AT_KEY_PRESS) : AT_KEY_RELEASE;
+            at_win32_fill_modifiers(s, state, &g_ev);
 
             uint16_t u16 = (uint16_t)ke.uChar.UnicodeChar;
             if (u16 >= 0xD800 && u16 <= 0xDBFF) {
@@ -1993,29 +1997,29 @@ static int32_t ac_win32_poll_event(AcSession *s, int64_t timeout_ms) {
             }
 
             switch (vk) {
-                case VK_RETURN: g_ev.key_code_tag = AC_KEY_ENTER; break;
-                case VK_TAB: g_ev.key_code_tag = (g_ev.mod_flags & 1) ? AC_KEY_BACKTAB : AC_KEY_TAB; break;
-                case VK_ESCAPE: g_ev.key_code_tag = AC_KEY_ESC; break;
-                case VK_BACK: g_ev.key_code_tag = AC_KEY_BACKSPACE; break;
-                case VK_DELETE: g_ev.key_code_tag = AC_KEY_DELETE; break;
-                case VK_INSERT: g_ev.key_code_tag = AC_KEY_INSERT; break;
-                case VK_HOME: g_ev.key_code_tag = AC_KEY_HOME; break;
-                case VK_END: g_ev.key_code_tag = AC_KEY_END; break;
-                case VK_PRIOR: g_ev.key_code_tag = AC_KEY_PAGE_UP; break;
-                case VK_NEXT: g_ev.key_code_tag = AC_KEY_PAGE_DOWN; break;
-                case VK_UP: g_ev.key_code_tag = AC_KEY_UP; break;
-                case VK_DOWN: g_ev.key_code_tag = AC_KEY_DOWN; break;
-                case VK_LEFT: g_ev.key_code_tag = AC_KEY_LEFT; break;
-                case VK_RIGHT: g_ev.key_code_tag = AC_KEY_RIGHT; break;
-                case VK_CAPITAL: g_ev.key_code_tag = AC_KEY_CAPS_LOCK; break;
-                case VK_NUMLOCK: g_ev.key_code_tag = AC_KEY_NUM_LOCK; break;
-                case VK_SCROLL: g_ev.key_code_tag = AC_KEY_SCROLL_LOCK; break;
-                case VK_SNAPSHOT: g_ev.key_code_tag = AC_KEY_PRINT_SCREEN; break;
-                case VK_PAUSE: g_ev.key_code_tag = AC_KEY_PAUSE; break;
-                case VK_APPS: g_ev.key_code_tag = AC_KEY_MENU; break;
+                case VK_RETURN: g_ev.key_code_tag = AT_KEY_ENTER; break;
+                case VK_TAB: g_ev.key_code_tag = (g_ev.mod_flags & 1) ? AT_KEY_BACKTAB : AT_KEY_TAB; break;
+                case VK_ESCAPE: g_ev.key_code_tag = AT_KEY_ESC; break;
+                case VK_BACK: g_ev.key_code_tag = AT_KEY_BACKSPACE; break;
+                case VK_DELETE: g_ev.key_code_tag = AT_KEY_DELETE; break;
+                case VK_INSERT: g_ev.key_code_tag = AT_KEY_INSERT; break;
+                case VK_HOME: g_ev.key_code_tag = AT_KEY_HOME; break;
+                case VK_END: g_ev.key_code_tag = AT_KEY_END; break;
+                case VK_PRIOR: g_ev.key_code_tag = AT_KEY_PAGE_UP; break;
+                case VK_NEXT: g_ev.key_code_tag = AT_KEY_PAGE_DOWN; break;
+                case VK_UP: g_ev.key_code_tag = AT_KEY_UP; break;
+                case VK_DOWN: g_ev.key_code_tag = AT_KEY_DOWN; break;
+                case VK_LEFT: g_ev.key_code_tag = AT_KEY_LEFT; break;
+                case VK_RIGHT: g_ev.key_code_tag = AT_KEY_RIGHT; break;
+                case VK_CAPITAL: g_ev.key_code_tag = AT_KEY_CAPS_LOCK; break;
+                case VK_NUMLOCK: g_ev.key_code_tag = AT_KEY_NUM_LOCK; break;
+                case VK_SCROLL: g_ev.key_code_tag = AT_KEY_SCROLL_LOCK; break;
+                case VK_SNAPSHOT: g_ev.key_code_tag = AT_KEY_PRINT_SCREEN; break;
+                case VK_PAUSE: g_ev.key_code_tag = AT_KEY_PAUSE; break;
+                case VK_APPS: g_ev.key_code_tag = AT_KEY_MENU; break;
                 default: {
                     if (vk >= VK_F1 && vk <= VK_F12) {
-                        g_ev.key_code_tag = AC_KEY_FUNCTION;
+                        g_ev.key_code_tag = AT_KEY_FUNCTION;
                         g_ev.key_code_arg = (int32_t)(vk - VK_F1 + 1);
                     } else if (u16 != 0) {
                         uint32_t cp = u16;
@@ -2030,11 +2034,11 @@ static int32_t ac_win32_poll_event(AcSession *s, int64_t timeout_ms) {
                             cp = (uint32_t)('a' + (cp - 1));
                         }
                         char utf8[4];
-                        size_t ulen = ac_encode_utf8(cp, utf8);
-                        g_ev.key_code_tag = AC_KEY_CHAR;
-                        (void)ac_set_ev_text(utf8, ulen);
+                        size_t ulen = at_encode_utf8(cp, utf8);
+                        g_ev.key_code_tag = AT_KEY_CHAR;
+                        (void)at_set_ev_text(utf8, ulen);
                     } else {
-                        g_ev.key_code_tag = AC_KEY_UNKNOWN;
+                        g_ev.key_code_tag = AT_KEY_UNKNOWN;
                     }
                     break;
                 }
@@ -2048,48 +2052,48 @@ static int32_t ac_win32_poll_event(AcSession *s, int64_t timeout_ms) {
 }
 #endif
 
-AC_EXPORT int32_t ac_feed_input_str(int64_t handle, const char *data, int64_t len) {
-    ac_clear_error();
+AT_EXPORT int32_t at_feed_input_str(int64_t handle, const char *data, int64_t len) {
+    at_clear_error();
     if (len < 0) {
-        ac_set_error(AC_ERR_INVALID_ARGUMENT, "negative input length");
-        return -AC_ERR_INVALID_ARGUMENT;
+        at_set_error(AT_ERR_INVALID_ARGUMENT, "negative input length");
+        return -AT_ERR_INVALID_ARGUMENT;
     }
     if (len == 0) {
         return 0;
     }
     if (data == NULL) {
-        ac_set_error(AC_ERR_INVALID_ARGUMENT, "null input pointer");
-        return -AC_ERR_INVALID_ARGUMENT;
+        at_set_error(AT_ERR_INVALID_ARGUMENT, "null input pointer");
+        return -AT_ERR_INVALID_ARGUMENT;
     }
-    AcSession *s = ac_get_session(handle);
+    AtSession *s = at_get_session(handle);
     if (s == NULL) {
-        return -AC_ERR_INVALID_ARGUMENT;
+        return -AT_ERR_INVALID_ARGUMENT;
     }
-    return ac_in_append(s, (const uint8_t *)data, (size_t)len);
+    return at_in_append(s, (const uint8_t *)data, (size_t)len);
 }
 
-AC_EXPORT int32_t ac_poll_event(int64_t handle, int64_t timeout_ms) {
-    ac_clear_error();
-    AcSession *s = ac_get_session(handle);
+AT_EXPORT int32_t at_poll_event(int64_t handle, int64_t timeout_ms) {
+    at_clear_error();
+    AtSession *s = at_get_session(handle);
     if (s == NULL) {
-        return -AC_ERR_INVALID_ARGUMENT;
+        return -AT_ERR_INVALID_ARGUMENT;
     }
 
-    // 1. First drain any already-buffered ANSI/VT input bytes (also handles ac_feed_input_str).
+    // 1. First drain any already-buffered ANSI/VT input bytes (also handles at_feed_input_str).
     if (s->in_len > 0) {
-        if (ac_parse_next_from_buf(s, 0) == 1) {
+        if (at_parse_next_from_buf(s, 0) == 1) {
             return 1;
         }
     }
 
 #ifdef _WIN32
     if (s->in_len > 0) {
-        return ac_parse_next_from_buf(s, 1);
+        return at_parse_next_from_buf(s, 1);
     }
-    return ac_win32_poll_event(s, timeout_ms);
+    return at_win32_poll_event(s, timeout_ms);
 #else
-    ac_ensure_sigwinch_pipe();
-    int64_t start_ms = ac_monotonic_ms();
+    at_ensure_sigwinch_pipe();
+    int64_t start_ms = at_monotonic_ms();
 
     for (;;) {
         // Check SIGWINCH first
@@ -2098,9 +2102,9 @@ AC_EXPORT int32_t ac_poll_event(int64_t handle, int64_t timeout_ms) {
             ssize_t sn = read(g_sigwinch_pipe[0], drain, sizeof(drain));
             if (sn > 0) {
                 int32_t cols = 0, rows = 0;
-                if (ac_query_size(handle, &cols, &rows) == 0) {
-                    ac_reset_ev();
-                    g_ev.kind = AC_EV_RESIZE;
+                if (at_query_size(handle, &cols, &rows) == 0) {
+                    at_reset_ev();
+                    g_ev.kind = AT_EV_RESIZE;
                     g_ev.col = cols;
                     g_ev.row = rows;
                     return 1;
@@ -2113,14 +2117,14 @@ AC_EXPORT int32_t ac_poll_event(int64_t handle, int64_t timeout_ms) {
             // Short escape disambiguation window (25ms) when a partial sequence is buffered
             wait_ms = 25;
             if (timeout_ms >= 0) {
-                int64_t rem = timeout_ms - (ac_monotonic_ms() - start_ms);
+                int64_t rem = timeout_ms - (at_monotonic_ms() - start_ms);
                 if (rem <= 0) {
-                    return ac_parse_next_from_buf(s, 1);
+                    return at_parse_next_from_buf(s, 1);
                 }
                 if (rem < wait_ms) wait_ms = (int)rem;
             }
         } else if (timeout_ms >= 0) {
-            int64_t rem = timeout_ms - (ac_monotonic_ms() - start_ms);
+            int64_t rem = timeout_ms - (at_monotonic_ms() - start_ms);
             if (rem <= 0) {
                 wait_ms = 0;
             } else {
@@ -2145,14 +2149,14 @@ AC_EXPORT int32_t ac_poll_event(int64_t handle, int64_t timeout_ms) {
             if (errno == EINTR) {
                 continue;
             }
-            ac_set_error(AC_ERR_IO, strerror(errno));
-            return -AC_ERR_IO;
+            at_set_error(AT_ERR_IO, strerror(errno));
+            return -AT_ERR_IO;
         }
         if (prc == 0) {
             if (s->in_len > 0) {
-                return ac_parse_next_from_buf(s, 1);
+                return at_parse_next_from_buf(s, 1);
             }
-            if (timeout_ms >= 0 && (ac_monotonic_ms() - start_ms) >= timeout_ms) {
+            if (timeout_ms >= 0 && (at_monotonic_ms() - start_ms) >= timeout_ms) {
                 return 0;
             }
             if (timeout_ms == 0) {
@@ -2166,9 +2170,9 @@ AC_EXPORT int32_t ac_poll_event(int64_t handle, int64_t timeout_ms) {
             while (read(g_sigwinch_pipe[0], drain, sizeof(drain)) > 0) {
             }
             int32_t cols = 0, rows = 0;
-            if (ac_query_size(handle, &cols, &rows) == 0) {
-                ac_reset_ev();
-                g_ev.kind = AC_EV_RESIZE;
+            if (at_query_size(handle, &cols, &rows) == 0) {
+                at_reset_ev();
+                g_ev.kind = AT_EV_RESIZE;
                 g_ev.col = cols;
                 g_ev.row = rows;
                 return 1;
@@ -2182,20 +2186,20 @@ AC_EXPORT int32_t ac_poll_event(int64_t handle, int64_t timeout_ms) {
                 if (errno == EINTR) {
                     continue;
                 }
-                ac_set_error(AC_ERR_IO, strerror(errno));
-                return -AC_ERR_IO;
+                at_set_error(AT_ERR_IO, strerror(errno));
+                return -AT_ERR_IO;
             }
             if (n == 0) {
                 if (s->in_len > 0) {
-                    return ac_parse_next_from_buf(s, 1);
+                    return at_parse_next_from_buf(s, 1);
                 }
-                ac_set_error(AC_ERR_IO, "unexpected EOF on terminal stdin");
-                return -AC_ERR_IO;
+                at_set_error(AT_ERR_IO, "unexpected EOF on terminal stdin");
+                return -AT_ERR_IO;
             }
-            if (ac_in_append(s, chunk, (size_t)n) != 0) {
-                return -AC_ERR_IO;
+            if (at_in_append(s, chunk, (size_t)n) != 0) {
+                return -AT_ERR_IO;
             }
-            if (ac_parse_next_from_buf(s, 0) == 1) {
+            if (at_parse_next_from_buf(s, 0) == 1) {
                 return 1;
             }
         }
@@ -2203,36 +2207,36 @@ AC_EXPORT int32_t ac_poll_event(int64_t handle, int64_t timeout_ms) {
 #endif
 }
 
-AC_EXPORT int32_t ac_ev_kind(void) { return g_ev.kind; }
-AC_EXPORT int32_t ac_ev_key_code_tag(void) { return g_ev.key_code_tag; }
-AC_EXPORT int32_t ac_ev_key_code_arg(void) { return g_ev.key_code_arg; }
-AC_EXPORT int32_t ac_ev_key_kind(void) { return g_ev.key_kind; }
-AC_EXPORT int32_t ac_ev_mod_flags(void) { return g_ev.mod_flags; }
-AC_EXPORT int32_t ac_ev_shift_side(void) { return g_ev.shift_side; }
-AC_EXPORT int32_t ac_ev_ctrl_side(void) { return g_ev.ctrl_side; }
-AC_EXPORT int32_t ac_ev_alt_side(void) { return g_ev.alt_side; }
-AC_EXPORT int32_t ac_ev_meta_side(void) { return g_ev.meta_side; }
-AC_EXPORT int32_t ac_ev_mouse_kind(void) { return g_ev.mouse_kind; }
-AC_EXPORT int32_t ac_ev_mouse_button(void) { return g_ev.mouse_button; }
-AC_EXPORT int32_t ac_ev_col(void) { return g_ev.col; }
-AC_EXPORT int32_t ac_ev_row(void) { return g_ev.row; }
-AC_EXPORT int32_t ac_ev_click_count(void) { return g_ev.click_count; }
-AC_EXPORT const char *ac_ev_text(void) { return g_ev_text != NULL ? g_ev_text : ""; }
+AT_EXPORT int32_t at_ev_kind(void) { return g_ev.kind; }
+AT_EXPORT int32_t at_ev_key_code_tag(void) { return g_ev.key_code_tag; }
+AT_EXPORT int32_t at_ev_key_code_arg(void) { return g_ev.key_code_arg; }
+AT_EXPORT int32_t at_ev_key_kind(void) { return g_ev.key_kind; }
+AT_EXPORT int32_t at_ev_mod_flags(void) { return g_ev.mod_flags; }
+AT_EXPORT int32_t at_ev_shift_side(void) { return g_ev.shift_side; }
+AT_EXPORT int32_t at_ev_ctrl_side(void) { return g_ev.ctrl_side; }
+AT_EXPORT int32_t at_ev_alt_side(void) { return g_ev.alt_side; }
+AT_EXPORT int32_t at_ev_meta_side(void) { return g_ev.meta_side; }
+AT_EXPORT int32_t at_ev_mouse_kind(void) { return g_ev.mouse_kind; }
+AT_EXPORT int32_t at_ev_mouse_button(void) { return g_ev.mouse_button; }
+AT_EXPORT int32_t at_ev_col(void) { return g_ev.col; }
+AT_EXPORT int32_t at_ev_row(void) { return g_ev.row; }
+AT_EXPORT int32_t at_ev_click_count(void) { return g_ev.click_count; }
+AT_EXPORT const char *at_ev_text(void) { return g_ev_text != NULL ? g_ev_text : ""; }
 
 // ---------- Phase 2: Base64 & Clipboard ----------
 
-static const char AC_B64_TABLE[65] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+static const char AT_B64_TABLE[65] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
-AC_EXPORT int32_t ac_base64_encode(const char *data, int64_t len) {
-    ac_clear_error();
+AT_EXPORT int32_t at_base64_encode(const char *data, int64_t len) {
+    at_clear_error();
     if (len < 0) {
-        ac_set_error(AC_ERR_INVALID_ARGUMENT, "negative base64 input length");
-        return -AC_ERR_INVALID_ARGUMENT;
+        at_set_error(AT_ERR_INVALID_ARGUMENT, "negative base64 input length");
+        return -AT_ERR_INVALID_ARGUMENT;
     }
     size_t ulen = (size_t)len;
     size_t out_len = ((ulen + 2) / 3) * 4;
-    if (ac_ensure_buf(&g_clip_buf, &g_clip_cap, out_len + 1) != 0) {
-        return -AC_ERR_IO;
+    if (at_ensure_buf(&g_clip_buf, &g_clip_cap, out_len + 1) != 0) {
+        return -AT_ERR_IO;
     }
     const uint8_t *in = (const uint8_t *)data;
     size_t j = 0;
@@ -2241,16 +2245,16 @@ AC_EXPORT int32_t ac_base64_encode(const char *data, int64_t len) {
         uint32_t v1 = (i + 1 < ulen) ? in[i + 1] : 0;
         uint32_t v2 = (i + 2 < ulen) ? in[i + 2] : 0;
         uint32_t triple = (v0 << 16) | (v1 << 8) | v2;
-        g_clip_buf[j++] = AC_B64_TABLE[(triple >> 18) & 0x3F];
-        g_clip_buf[j++] = AC_B64_TABLE[(triple >> 12) & 0x3F];
-        g_clip_buf[j++] = (i + 1 < ulen) ? AC_B64_TABLE[(triple >> 6) & 0x3F] : '=';
-        g_clip_buf[j++] = (i + 2 < ulen) ? AC_B64_TABLE[triple & 0x3F] : '=';
+        g_clip_buf[j++] = AT_B64_TABLE[(triple >> 18) & 0x3F];
+        g_clip_buf[j++] = AT_B64_TABLE[(triple >> 12) & 0x3F];
+        g_clip_buf[j++] = (i + 1 < ulen) ? AT_B64_TABLE[(triple >> 6) & 0x3F] : '=';
+        g_clip_buf[j++] = (i + 2 < ulen) ? AT_B64_TABLE[triple & 0x3F] : '=';
     }
     g_clip_buf[j] = '\0';
     return 0;
 }
 
-static int32_t ac_b64_val(uint8_t c) {
+static int32_t at_b64_val(uint8_t c) {
     if (c >= 'A' && c <= 'Z') return (int32_t)(c - 'A');
     if (c >= 'a' && c <= 'z') return (int32_t)(c - 'a' + 26);
     if (c >= '0' && c <= '9') return (int32_t)(c - '0' + 52);
@@ -2259,15 +2263,15 @@ static int32_t ac_b64_val(uint8_t c) {
     return -1;
 }
 
-AC_EXPORT int32_t ac_base64_decode(const char *b64, int64_t len) {
-    ac_clear_error();
+AT_EXPORT int32_t at_base64_decode(const char *b64, int64_t len) {
+    at_clear_error();
     if (len < 0) {
-        ac_set_error(AC_ERR_INVALID_ARGUMENT, "negative base64 length");
-        return -AC_ERR_INVALID_ARGUMENT;
+        at_set_error(AT_ERR_INVALID_ARGUMENT, "negative base64 length");
+        return -AT_ERR_INVALID_ARGUMENT;
     }
     size_t ulen = (size_t)len;
-    if (ac_ensure_buf(&g_clip_buf, &g_clip_cap, (ulen / 4) * 3 + 4) != 0) {
-        return -AC_ERR_IO;
+    if (at_ensure_buf(&g_clip_buf, &g_clip_cap, (ulen / 4) * 3 + 4) != 0) {
+        return -AT_ERR_IO;
     }
     uint32_t buf = 0;
     int bits = 0;
@@ -2280,10 +2284,10 @@ AC_EXPORT int32_t ac_base64_decode(const char *b64, int64_t len) {
         if (c == '=') {
             break;
         }
-        int32_t v = ac_b64_val(c);
+        int32_t v = at_b64_val(c);
         if (v < 0) {
-            ac_set_error(AC_ERR_INVALID_ENCODING, "invalid base64 character");
-            return -AC_ERR_INVALID_ENCODING;
+            at_set_error(AT_ERR_INVALID_ENCODING, "invalid base64 character");
+            return -AT_ERR_INVALID_ENCODING;
         }
         buf = (buf << 6) | (uint32_t)v;
         bits += 6;
@@ -2297,7 +2301,7 @@ AC_EXPORT int32_t ac_base64_decode(const char *b64, int64_t len) {
 }
 
 #ifndef _WIN32
-static int32_t ac_has_cmd_in_path(const char *cmd) {
+static int32_t at_has_cmd_in_path(const char *cmd) {
     const char *path_env = getenv("PATH");
     if (path_env == NULL) return 0;
     size_t cmd_len = strlen(cmd);
@@ -2320,18 +2324,18 @@ static int32_t ac_has_cmd_in_path(const char *cmd) {
     return 0;
 }
 
-static int32_t ac_run_clip_write_cmd(char *const argv[], const char *data, size_t len) {
+static int32_t at_run_clip_write_cmd(char *const argv[], const char *data, size_t len) {
     int pipefd[2];
     if (pipe(pipefd) != 0) {
-        ac_set_error(AC_ERR_IO, strerror(errno));
-        return -AC_ERR_IO;
+        at_set_error(AT_ERR_IO, strerror(errno));
+        return -AT_ERR_IO;
     }
     pid_t pid = fork();
     if (pid < 0) {
         close(pipefd[0]);
         close(pipefd[1]);
-        ac_set_error(AC_ERR_IO, strerror(errno));
-        return -AC_ERR_IO;
+        at_set_error(AT_ERR_IO, strerror(errno));
+        return -AT_ERR_IO;
     }
     if (pid == 0) {
         (void)dup2(pipefd[0], STDIN_FILENO);
@@ -2363,24 +2367,24 @@ static int32_t ac_run_clip_write_cmd(char *const argv[], const char *data, size_
         if (errno != EINTR) break;
     }
     if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) {
-        ac_set_error(AC_ERR_CLIPBOARD_UNAVAILABLE, "clipboard write command failed");
-        return -AC_ERR_CLIPBOARD_UNAVAILABLE;
+        at_set_error(AT_ERR_CLIPBOARD_UNAVAILABLE, "clipboard write command failed");
+        return -AT_ERR_CLIPBOARD_UNAVAILABLE;
     }
     return 0;
 }
 
-static int32_t ac_run_clip_read_cmd(char *const argv[]) {
+static int32_t at_run_clip_read_cmd(char *const argv[]) {
     int pipefd[2];
     if (pipe(pipefd) != 0) {
-        ac_set_error(AC_ERR_IO, strerror(errno));
-        return -AC_ERR_IO;
+        at_set_error(AT_ERR_IO, strerror(errno));
+        return -AT_ERR_IO;
     }
     pid_t pid = fork();
     if (pid < 0) {
         close(pipefd[0]);
         close(pipefd[1]);
-        ac_set_error(AC_ERR_IO, strerror(errno));
-        return -AC_ERR_IO;
+        at_set_error(AT_ERR_IO, strerror(errno));
+        return -AT_ERR_IO;
     }
     if (pid == 0) {
         (void)dup2(pipefd[1], STDOUT_FILENO);
@@ -2398,24 +2402,24 @@ static int32_t ac_run_clip_read_cmd(char *const argv[]) {
     close(pipefd[1]);
 
     size_t total = 0;
-    if (ac_ensure_buf(&g_clip_buf, &g_clip_cap, 256) != 0) {
+    if (at_ensure_buf(&g_clip_buf, &g_clip_cap, 256) != 0) {
         close(pipefd[0]);
         (void)waitpid(pid, NULL, 0);
-        return -AC_ERR_IO;
+        return -AT_ERR_IO;
     }
     for (;;) {
-        if (ac_ensure_buf(&g_clip_buf, &g_clip_cap, total + 1024) != 0) {
+        if (at_ensure_buf(&g_clip_buf, &g_clip_cap, total + 1024) != 0) {
             close(pipefd[0]);
             (void)waitpid(pid, NULL, 0);
-            return -AC_ERR_IO;
+            return -AT_ERR_IO;
         }
         ssize_t n = read(pipefd[0], g_clip_buf + total, 1023);
         if (n < 0) {
             if (errno == EINTR) continue;
             close(pipefd[0]);
             (void)waitpid(pid, NULL, 0);
-            ac_set_error(AC_ERR_IO, strerror(errno));
-            return -AC_ERR_IO;
+            at_set_error(AT_ERR_IO, strerror(errno));
+            return -AT_ERR_IO;
         }
         if (n == 0) break;
         total += (size_t)n;
@@ -2428,133 +2432,133 @@ static int32_t ac_run_clip_read_cmd(char *const argv[]) {
         if (errno != EINTR) break;
     }
     if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) {
-        ac_set_error(AC_ERR_CLIPBOARD_UNAVAILABLE, "clipboard read command failed");
-        return -AC_ERR_CLIPBOARD_UNAVAILABLE;
+        at_set_error(AT_ERR_CLIPBOARD_UNAVAILABLE, "clipboard read command failed");
+        return -AT_ERR_CLIPBOARD_UNAVAILABLE;
     }
     return 0;
 }
 #endif
 
-AC_EXPORT int32_t ac_clipboard_backend(void) {
+AT_EXPORT int32_t at_clipboard_backend(void) {
 #ifdef _WIN32
-    return AC_CLIP_WIN32;
+    return AT_CLIP_WIN32;
 #else
     const char *wl = getenv("WAYLAND_DISPLAY");
-    if (wl != NULL && wl[0] != '\0' && ac_has_cmd_in_path("wl-copy") && ac_has_cmd_in_path("wl-paste")) {
-        return AC_CLIP_WAYLAND;
+    if (wl != NULL && wl[0] != '\0' && at_has_cmd_in_path("wl-copy") && at_has_cmd_in_path("wl-paste")) {
+        return AT_CLIP_WAYLAND;
     }
     const char *disp = getenv("DISPLAY");
-    if (disp != NULL && disp[0] != '\0' && (ac_has_cmd_in_path("xclip") || ac_has_cmd_in_path("xsel"))) {
-        return AC_CLIP_X11;
+    if (disp != NULL && disp[0] != '\0' && (at_has_cmd_in_path("xclip") || at_has_cmd_in_path("xsel"))) {
+        return AT_CLIP_X11;
     }
-    if (ac_detect_osc52_support()) {
-        return AC_CLIP_OSC52;
+    if (at_detect_osc52_support()) {
+        return AT_CLIP_OSC52;
     }
-    return AC_CLIP_UNAVAILABLE;
+    return AT_CLIP_UNAVAILABLE;
 #endif
 }
 
-AC_EXPORT int32_t ac_clipboard_can_read(void) {
-    int32_t b = ac_clipboard_backend();
-    return (b == AC_CLIP_WIN32 || b == AC_CLIP_WAYLAND || b == AC_CLIP_X11) ? 1 : 0;
+AT_EXPORT int32_t at_clipboard_can_read(void) {
+    int32_t b = at_clipboard_backend();
+    return (b == AT_CLIP_WIN32 || b == AT_CLIP_WAYLAND || b == AT_CLIP_X11) ? 1 : 0;
 }
 
-AC_EXPORT int32_t ac_clipboard_can_write(void) {
-    int32_t b = ac_clipboard_backend();
-    return b != AC_CLIP_UNAVAILABLE ? 1 : 0;
+AT_EXPORT int32_t at_clipboard_can_write(void) {
+    int32_t b = at_clipboard_backend();
+    return b != AT_CLIP_UNAVAILABLE ? 1 : 0;
 }
 
-AC_EXPORT int32_t ac_clipboard_supports_primary(void) {
-    int32_t b = ac_clipboard_backend();
-    return (b == AC_CLIP_WAYLAND || b == AC_CLIP_X11 || b == AC_CLIP_OSC52) ? 1 : 0;
+AT_EXPORT int32_t at_clipboard_supports_primary(void) {
+    int32_t b = at_clipboard_backend();
+    return (b == AT_CLIP_WAYLAND || b == AT_CLIP_X11 || b == AT_CLIP_OSC52) ? 1 : 0;
 }
 
-AC_EXPORT int32_t ac_clipboard_get(int32_t target) {
-    ac_clear_error();
+AT_EXPORT int32_t at_clipboard_get(int32_t target) {
+    at_clear_error();
 #ifdef _WIN32
     (void)target;
     if (!OpenClipboard(NULL)) {
-        ac_set_error(AC_ERR_CLIPBOARD_UNAVAILABLE, "OpenClipboard failed");
-        return -AC_ERR_CLIPBOARD_UNAVAILABLE;
+        at_set_error(AT_ERR_CLIPBOARD_UNAVAILABLE, "OpenClipboard failed");
+        return -AT_ERR_CLIPBOARD_UNAVAILABLE;
     }
     HANDLE hdata = GetClipboardData(CF_UNICODETEXT);
     if (hdata == NULL) {
         CloseClipboard();
-        (void)ac_set_clip_text("", 0);
+        (void)at_set_clip_text("", 0);
         return 0;
     }
     const wchar_t *wstr = (const wchar_t *)GlobalLock(hdata);
     if (wstr == NULL) {
         CloseClipboard();
-        ac_set_error(AC_ERR_CLIPBOARD_UNAVAILABLE, "GlobalLock failed on clipboard data");
-        return -AC_ERR_CLIPBOARD_UNAVAILABLE;
+        at_set_error(AT_ERR_CLIPBOARD_UNAVAILABLE, "GlobalLock failed on clipboard data");
+        return -AT_ERR_CLIPBOARD_UNAVAILABLE;
     }
     int needed = WideCharToMultiByte(CP_UTF8, 0, wstr, -1, NULL, 0, NULL, NULL);
     if (needed <= 0) {
         GlobalUnlock(hdata);
         CloseClipboard();
-        ac_set_error(AC_ERR_INVALID_ENCODING, "UTF-16 to UTF-8 conversion failed");
-        return -AC_ERR_INVALID_ENCODING;
+        at_set_error(AT_ERR_INVALID_ENCODING, "UTF-16 to UTF-8 conversion failed");
+        return -AT_ERR_INVALID_ENCODING;
     }
-    if (ac_ensure_buf(&g_clip_buf, &g_clip_cap, (size_t)needed) != 0) {
+    if (at_ensure_buf(&g_clip_buf, &g_clip_cap, (size_t)needed) != 0) {
         GlobalUnlock(hdata);
         CloseClipboard();
-        return -AC_ERR_IO;
+        return -AT_ERR_IO;
     }
     WideCharToMultiByte(CP_UTF8, 0, wstr, -1, g_clip_buf, needed, NULL, NULL);
     GlobalUnlock(hdata);
     CloseClipboard();
     return 0;
 #else
-    int32_t backend = ac_clipboard_backend();
-    if (backend == AC_CLIP_WAYLAND) {
+    int32_t backend = at_clipboard_backend();
+    if (backend == AT_CLIP_WAYLAND) {
         if (target == 1) {
             char *argv[] = { (char *)"wl-paste", (char *)"--no-newline", (char *)"--primary", NULL };
-            return ac_run_clip_read_cmd(argv);
+            return at_run_clip_read_cmd(argv);
         } else {
             char *argv[] = { (char *)"wl-paste", (char *)"--no-newline", NULL };
-            return ac_run_clip_read_cmd(argv);
+            return at_run_clip_read_cmd(argv);
         }
     }
-    if (backend == AC_CLIP_X11) {
-        if (ac_has_cmd_in_path("xclip")) {
+    if (backend == AT_CLIP_X11) {
+        if (at_has_cmd_in_path("xclip")) {
             char *sel = target == 1 ? (char *)"primary" : (char *)"clipboard";
             char *argv[] = { (char *)"xclip", (char *)"-out", (char *)"-selection", sel, NULL };
-            return ac_run_clip_read_cmd(argv);
+            return at_run_clip_read_cmd(argv);
         }
         char *sel = target == 1 ? (char *)"--primary" : (char *)"--clipboard";
         char *argv[] = { (char *)"xsel", (char *)"--output", sel, NULL };
-        return ac_run_clip_read_cmd(argv);
+        return at_run_clip_read_cmd(argv);
     }
-    ac_set_error(AC_ERR_CLIPBOARD_UNAVAILABLE, "no readable system clipboard backend available");
-    return -AC_ERR_CLIPBOARD_UNAVAILABLE;
+    at_set_error(AT_ERR_CLIPBOARD_UNAVAILABLE, "no readable system clipboard backend available");
+    return -AT_ERR_CLIPBOARD_UNAVAILABLE;
 #endif
 }
 
-AC_EXPORT int32_t ac_clipboard_set(const char *text, int64_t len, int32_t target) {
-    ac_clear_error();
+AT_EXPORT int32_t at_clipboard_set(const char *text, int64_t len, int32_t target) {
+    at_clear_error();
     if (len < 0) {
-        ac_set_error(AC_ERR_INVALID_ARGUMENT, "negative clipboard text length");
-        return -AC_ERR_INVALID_ARGUMENT;
+        at_set_error(AT_ERR_INVALID_ARGUMENT, "negative clipboard text length");
+        return -AT_ERR_INVALID_ARGUMENT;
     }
     const char *safe_text = (text != NULL) ? text : "";
 #ifdef _WIN32
     (void)target;
     int wchars = MultiByteToWideChar(CP_UTF8, 0, safe_text, (int)len, NULL, 0);
     if (wchars < 0) {
-        ac_set_error(AC_ERR_INVALID_ENCODING, "UTF-8 to UTF-16 conversion failed");
-        return -AC_ERR_INVALID_ENCODING;
+        at_set_error(AT_ERR_INVALID_ENCODING, "UTF-8 to UTF-16 conversion failed");
+        return -AT_ERR_INVALID_ENCODING;
     }
     HGLOBAL hmem = GlobalAlloc(GMEM_MOVEABLE, (size_t)(wchars + 1) * sizeof(wchar_t));
     if (hmem == NULL) {
-        ac_set_error(AC_ERR_IO, "GlobalAlloc failed for clipboard");
-        return -AC_ERR_IO;
+        at_set_error(AT_ERR_IO, "GlobalAlloc failed for clipboard");
+        return -AT_ERR_IO;
     }
     wchar_t *dst = (wchar_t *)GlobalLock(hmem);
     if (dst == NULL) {
         GlobalFree(hmem);
-        ac_set_error(AC_ERR_IO, "GlobalLock failed for clipboard");
-        return -AC_ERR_IO;
+        at_set_error(AT_ERR_IO, "GlobalLock failed for clipboard");
+        return -AT_ERR_IO;
     }
     if (wchars > 0) {
         MultiByteToWideChar(CP_UTF8, 0, safe_text, (int)len, dst, wchars);
@@ -2564,101 +2568,101 @@ AC_EXPORT int32_t ac_clipboard_set(const char *text, int64_t len, int32_t target
 
     if (!OpenClipboard(NULL)) {
         GlobalFree(hmem);
-        ac_set_error(AC_ERR_CLIPBOARD_UNAVAILABLE, "OpenClipboard failed");
-        return -AC_ERR_CLIPBOARD_UNAVAILABLE;
+        at_set_error(AT_ERR_CLIPBOARD_UNAVAILABLE, "OpenClipboard failed");
+        return -AT_ERR_CLIPBOARD_UNAVAILABLE;
     }
     EmptyClipboard();
     if (SetClipboardData(CF_UNICODETEXT, hmem) == NULL) {
         CloseClipboard();
         GlobalFree(hmem);
-        ac_set_error(AC_ERR_CLIPBOARD_UNAVAILABLE, "SetClipboardData failed");
-        return -AC_ERR_CLIPBOARD_UNAVAILABLE;
+        at_set_error(AT_ERR_CLIPBOARD_UNAVAILABLE, "SetClipboardData failed");
+        return -AT_ERR_CLIPBOARD_UNAVAILABLE;
     }
     CloseClipboard();
     return 0;
 #else
-    int32_t backend = ac_clipboard_backend();
-    if (backend == AC_CLIP_WAYLAND) {
+    int32_t backend = at_clipboard_backend();
+    if (backend == AT_CLIP_WAYLAND) {
         if (target == 1) {
             char *argv[] = { (char *)"wl-copy", (char *)"--primary", NULL };
-            return ac_run_clip_write_cmd(argv, safe_text, (size_t)len);
+            return at_run_clip_write_cmd(argv, safe_text, (size_t)len);
         } else {
             char *argv[] = { (char *)"wl-copy", NULL };
-            return ac_run_clip_write_cmd(argv, safe_text, (size_t)len);
+            return at_run_clip_write_cmd(argv, safe_text, (size_t)len);
         }
     }
-    if (backend == AC_CLIP_X11) {
-        if (ac_has_cmd_in_path("xclip")) {
+    if (backend == AT_CLIP_X11) {
+        if (at_has_cmd_in_path("xclip")) {
             char *sel = target == 1 ? (char *)"primary" : (char *)"clipboard";
             char *argv[] = { (char *)"xclip", (char *)"-in", (char *)"-selection", sel, NULL };
-            return ac_run_clip_write_cmd(argv, safe_text, (size_t)len);
+            return at_run_clip_write_cmd(argv, safe_text, (size_t)len);
         }
         char *sel = target == 1 ? (char *)"--primary" : (char *)"--clipboard";
         char *argv[] = { (char *)"xsel", (char *)"--input", sel, NULL };
-        return ac_run_clip_write_cmd(argv, safe_text, (size_t)len);
+        return at_run_clip_write_cmd(argv, safe_text, (size_t)len);
     }
-    if (backend == AC_CLIP_OSC52) {
-        if (ac_base64_encode(safe_text, len) != 0) {
-            return -AC_ERR_IO;
+    if (backend == AT_CLIP_OSC52) {
+        if (at_base64_encode(safe_text, len) != 0) {
+            return -AT_ERR_IO;
         }
         char sel = target == 1 ? 'p' : 'c';
         const char *b64 = g_clip_buf != NULL ? g_clip_buf : "";
         size_t seq_len = strlen(b64) + 12;
         char *seq = (char *)malloc(seq_len);
         if (seq == NULL) {
-            ac_set_error(AC_ERR_IO, "out of memory building OSC 52 sequence");
-            return -AC_ERR_IO;
+            at_set_error(AT_ERR_IO, "out of memory building OSC 52 sequence");
+            return -AT_ERR_IO;
         }
         int n = snprintf(seq, seq_len, "\x1b]52;%c;%s\x07", sel, b64);
         ssize_t w = write(STDOUT_FILENO, seq, (size_t)n);
         free(seq);
         if (w < 0) {
-            ac_set_error(AC_ERR_IO, strerror(errno));
-            return -AC_ERR_IO;
+            at_set_error(AT_ERR_IO, strerror(errno));
+            return -AT_ERR_IO;
         }
         return 0;
     }
-    ac_set_error(AC_ERR_CLIPBOARD_UNAVAILABLE, "no writable clipboard backend available");
-    return -AC_ERR_CLIPBOARD_UNAVAILABLE;
+    at_set_error(AT_ERR_CLIPBOARD_UNAVAILABLE, "no writable clipboard backend available");
+    return -AT_ERR_CLIPBOARD_UNAVAILABLE;
 #endif
 }
 
-AC_EXPORT int32_t ac_clipboard_clear(int32_t target) {
-    ac_clear_error();
+AT_EXPORT int32_t at_clipboard_clear(int32_t target) {
+    at_clear_error();
 #ifdef _WIN32
     (void)target;
     if (!OpenClipboard(NULL)) {
-        ac_set_error(AC_ERR_CLIPBOARD_UNAVAILABLE, "OpenClipboard failed");
-        return -AC_ERR_CLIPBOARD_UNAVAILABLE;
+        at_set_error(AT_ERR_CLIPBOARD_UNAVAILABLE, "OpenClipboard failed");
+        return -AT_ERR_CLIPBOARD_UNAVAILABLE;
     }
     EmptyClipboard();
     CloseClipboard();
     return 0;
 #else
-    return ac_clipboard_set("", 0, target);
+    return at_clipboard_set("", 0, target);
 #endif
 }
 
-AC_EXPORT int32_t ac_clipboard_get_osc52(int64_t handle, int64_t timeout_ms, int32_t target) {
-    ac_clear_error();
-    AcSession *s = ac_get_session(handle);
+AT_EXPORT int32_t at_clipboard_get_osc52(int64_t handle, int64_t timeout_ms, int32_t target) {
+    at_clear_error();
+    AtSession *s = at_get_session(handle);
     if (s == NULL) {
-        return -AC_ERR_INVALID_ARGUMENT;
+        return -AT_ERR_INVALID_ARGUMENT;
     }
 #ifdef _WIN32
     (void)timeout_ms;
     (void)target;
-    ac_set_error(AC_ERR_UNSUPPORTED, "OSC 52 query is not supported on Windows console host; use clipboard.get_text()");
-    return -AC_ERR_UNSUPPORTED;
+    at_set_error(AT_ERR_UNSUPPORTED, "OSC 52 query is not supported on Windows console host; use clipboard.get_text()");
+    return -AT_ERR_UNSUPPORTED;
 #else
     if (!isatty(s->stdin_fd) || !isatty(s->stdout_fd)) {
-        ac_set_error(AC_ERR_NOT_A_TTY, "OSC 52 query requires a TTY");
-        return -AC_ERR_NOT_A_TTY;
+        at_set_error(AT_ERR_NOT_A_TTY, "OSC 52 query requires a TTY");
+        return -AT_ERR_NOT_A_TTY;
     }
 
     int32_t temp_raw = 0;
     if (!s->raw_enabled) {
-        int32_t rc = ac_apply_mode(s, 1);
+        int32_t rc = at_apply_mode(s, 1);
         if (rc != 0) {
             return rc;
         }
@@ -2668,23 +2672,23 @@ AC_EXPORT int32_t ac_clipboard_get_osc52(int64_t handle, int64_t timeout_ms, int
     char query[16];
     char sel = target == 1 ? 'p' : 'c';
     int qlen = snprintf(query, sizeof(query), "\x1b]52;%c;?\x07", sel);
-    if (ac_write_raw_now(s, (const uint8_t *)query, (size_t)qlen) != 0) {
-        if (temp_raw) (void)ac_apply_mode(s, 0);
-        return -AC_ERR_IO;
+    if (at_write_raw_now(s, (const uint8_t *)query, (size_t)qlen) != 0) {
+        if (temp_raw) (void)at_apply_mode(s, 0);
+        return -AT_ERR_IO;
     }
 
     char *resp = NULL;
     size_t rcap = 0;
     size_t rlen = 0;
-    if (ac_ensure_buf(&resp, &rcap, 512) != 0) {
-        if (temp_raw) (void)ac_apply_mode(s, 0);
-        return -AC_ERR_IO;
+    if (at_ensure_buf(&resp, &rcap, 512) != 0) {
+        if (temp_raw) (void)at_apply_mode(s, 0);
+        return -AT_ERR_IO;
     }
 
-    int64_t start_ms = ac_monotonic_ms();
+    int64_t start_ms = at_monotonic_ms();
     int32_t found = 0;
     for (;;) {
-        int64_t rem = timeout_ms - (ac_monotonic_ms() - start_ms);
+        int64_t rem = timeout_ms - (at_monotonic_ms() - start_ms);
         if (rem <= 0) {
             break;
         }
@@ -2699,17 +2703,17 @@ AC_EXPORT int32_t ac_clipboard_get_osc52(int64_t handle, int64_t timeout_ms, int
         if (prc < 0) {
             if (errno == EINTR) continue;
             free(resp);
-            if (temp_raw) (void)ac_apply_mode(s, 0);
-            ac_set_error(AC_ERR_IO, strerror(errno));
-            return -AC_ERR_IO;
+            if (temp_raw) (void)at_apply_mode(s, 0);
+            at_set_error(AT_ERR_IO, strerror(errno));
+            return -AT_ERR_IO;
         }
         char ch = 0;
         ssize_t n = read(s->stdin_fd, &ch, 1);
         if (n <= 0) break;
-        if (ac_ensure_buf(&resp, &rcap, rlen + 2) != 0) {
+        if (at_ensure_buf(&resp, &rcap, rlen + 2) != 0) {
             free(resp);
-            if (temp_raw) (void)ac_apply_mode(s, 0);
-            return -AC_ERR_IO;
+            if (temp_raw) (void)at_apply_mode(s, 0);
+            return -AT_ERR_IO;
         }
         resp[rlen++] = ch;
         resp[rlen] = '\0';
@@ -2724,26 +2728,26 @@ AC_EXPORT int32_t ac_clipboard_get_osc52(int64_t handle, int64_t timeout_ms, int
     }
 
     if (temp_raw) {
-        (void)ac_apply_mode(s, 0);
+        (void)at_apply_mode(s, 0);
     }
 
     if (!found) {
         free(resp);
-        ac_set_error(AC_ERR_TIMED_OUT, "timed out waiting for OSC 52 clipboard response");
-        return -AC_ERR_TIMED_OUT;
+        at_set_error(AT_ERR_TIMED_OUT, "timed out waiting for OSC 52 clipboard response");
+        return -AT_ERR_TIMED_OUT;
     }
 
     const char *osc = strstr(resp, "\x1b]52;");
     if (osc == NULL) {
         free(resp);
-        ac_set_error(AC_ERR_INVALID_ENCODING, "malformed OSC 52 response");
-        return -AC_ERR_INVALID_ENCODING;
+        at_set_error(AT_ERR_INVALID_ENCODING, "malformed OSC 52 response");
+        return -AT_ERR_INVALID_ENCODING;
     }
     const char *semi = strchr(osc + 5, ';');
     if (semi == NULL) {
         free(resp);
-        ac_set_error(AC_ERR_INVALID_ENCODING, "malformed OSC 52 payload");
-        return -AC_ERR_INVALID_ENCODING;
+        at_set_error(AT_ERR_INVALID_ENCODING, "malformed OSC 52 payload");
+        return -AT_ERR_INVALID_ENCODING;
     }
     const char *b64_start = semi + 1;
     size_t b64_len = strlen(b64_start);
@@ -2753,20 +2757,20 @@ AC_EXPORT int32_t ac_clipboard_get_osc52(int64_t handle, int64_t timeout_ms, int
         b64_len -= 2;
     }
 
-    int32_t drc = ac_base64_decode(b64_start, (int64_t)b64_len);
+    int32_t drc = at_base64_decode(b64_start, (int64_t)b64_len);
     free(resp);
     return drc;
 #endif
 }
 
-AC_EXPORT const char *ac_clipboard_result_str(void) {
+AT_EXPORT const char *at_clipboard_result_str(void) {
     return g_clip_buf != NULL ? g_clip_buf : "";
 }
 
-AC_EXPORT int32_t ac_last_error_kind(void) {
+AT_EXPORT int32_t at_last_error_kind(void) {
     return g_last_err_kind;
 }
 
-AC_EXPORT const char *ac_last_error_message(void) {
+AT_EXPORT const char *at_last_error_message(void) {
     return g_last_err_msg;
 }

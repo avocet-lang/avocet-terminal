@@ -3,90 +3,90 @@ use c "avocet_terminal_native.h" as cnative
 use error
 use geometry
 
-fn map_error_kind(code: i32) -> error.ConsoleErrorKind {
+fn map_error_kind(code: i32) -> error.TerminalErrorKind {
     match code {
-        1 => return error.ConsoleErrorKind.Io
-        2 => return error.ConsoleErrorKind.NotATty
-        3 => return error.ConsoleErrorKind.Unsupported
-        4 => return error.ConsoleErrorKind.InvalidArgument
-        5 => return error.ConsoleErrorKind.InvalidEncoding
-        6 => return error.ConsoleErrorKind.ClipboardUnavailable
-        7 => return error.ConsoleErrorKind.Platform
-        8 => return error.ConsoleErrorKind.Interrupted
-        9 => return error.ConsoleErrorKind.TimedOut
-        _ => return error.ConsoleErrorKind.Other
+        1 => return error.TerminalErrorKind.Io
+        2 => return error.TerminalErrorKind.NotATty
+        3 => return error.TerminalErrorKind.Unsupported
+        4 => return error.TerminalErrorKind.InvalidArgument
+        5 => return error.TerminalErrorKind.InvalidEncoding
+        6 => return error.TerminalErrorKind.ClipboardUnavailable
+        7 => return error.TerminalErrorKind.Platform
+        8 => return error.TerminalErrorKind.Interrupted
+        9 => return error.TerminalErrorKind.TimedOut
+        _ => return error.TerminalErrorKind.Other
     }
 }
 
-pub fn last_error() -> error.ConsoleError {
+pub fn last_error() -> error.TerminalError {
     let kind_code = ffi {
-        cnative.ac_last_error_kind()
+        cnative.at_last_error_kind()
     }
     let msg = match ffi {
-        cnative.ac_last_error_message()
+        cnative.at_last_error_message()
     } {
         Some(ptr) => ffi.c_str_view(ptr).to_owned()
-        none => "native console error"
+        none => "native terminal error"
     }
     return error.new(map_error_kind(kind_code), msg)
 }
 
 pub fn platform_code() -> i32 {
     return ffi {
-        cnative.ac_platform()
+        cnative.at_platform()
     }
 }
 
 pub fn is_stdin_tty() -> bool {
     return ffi {
-        cnative.ac_is_stdin_tty()
+        cnative.at_is_stdin_tty()
     } != 0
 }
 
 pub fn is_stdout_tty() -> bool {
     return ffi {
-        cnative.ac_is_stdout_tty()
+        cnative.at_is_stdout_tty()
     } != 0
 }
 
 pub fn is_stderr_tty() -> bool {
     return ffi {
-        cnative.ac_is_stderr_tty()
+        cnative.at_is_stderr_tty()
     } != 0
 }
 
 pub fn detect_color_support() -> i32 {
     return ffi {
-        cnative.ac_detect_color_support()
+        cnative.at_detect_color_support()
     }
 }
 
 pub fn detect_enhanced_keyboard() -> bool {
     return ffi {
-        cnative.ac_detect_enhanced_keyboard_support()
+        cnative.at_detect_enhanced_keyboard_support()
     } != 0
 }
 
 pub fn detect_sync_output() -> bool {
     return ffi {
-        cnative.ac_detect_sync_output_support()
+        cnative.at_detect_sync_output_support()
     } != 0
 }
 
 pub fn detect_osc52() -> bool {
     return ffi {
-        cnative.ac_detect_osc52_support()
+        cnative.at_detect_osc52_support()
     } != 0
 }
 
-pub fn open(raw_mode: bool) -> Result<i64, error.ConsoleError> {
+pub fn open(raw_mode: bool) -> Result<i64, error.TerminalError> {
     let flag: i32 = if raw_mode {
         1
     } else {
         0
     }
     let handle = ffi {
-        cnative.ac_session_begin(flag)
+        cnative.at_session_begin(flag)
     }
     if handle <= 0 {
         return Err(last_error())
@@ -94,14 +94,14 @@ pub fn open(raw_mode: bool) -> Result<i64, error.ConsoleError> {
     return Ok(handle)
 }
 
-pub fn set_mode(handle: i64, raw_mode: bool) -> Result<(), error.ConsoleError> {
+pub fn set_mode(handle: i64, raw_mode: bool) -> Result<(), error.TerminalError> {
     let flag: i32 = if raw_mode {
         1
     } else {
         0
     }
     let rc = ffi {
-        cnative.ac_set_mode(handle, flag)
+        cnative.at_set_mode(handle, flag)
     }
     if rc != 0 {
         return Err(last_error())
@@ -111,7 +111,7 @@ pub fn set_mode(handle: i64, raw_mode: bool) -> Result<(), error.ConsoleError> {
 
 pub fn restore(handle: i64) {
     ffi {
-        cnative.ac_restore(handle)
+        cnative.at_restore(handle)
     }
 }
 
@@ -122,7 +122,7 @@ pub fn mark_alternate_screen(handle: i64, enabled: bool) {
         0
     }
     ffi {
-        cnative.ac_mark_alternate_screen(handle, flag)
+        cnative.at_mark_alternate_screen(handle, flag)
     }
 }
 
@@ -133,25 +133,25 @@ pub fn mark_cursor_hidden(handle: i64, hidden: bool) {
         0
     }
     ffi {
-        cnative.ac_mark_cursor_hidden(handle, flag)
+        cnative.at_mark_cursor_hidden(handle, flag)
     }
 }
 
 pub fn is_cursor_hidden(handle: i64) -> bool {
     return ffi {
-        cnative.ac_is_cursor_hidden(handle)
+        cnative.at_is_cursor_hidden(handle)
     } != 0
 }
 
 pub fn mark_cursor_shape(handle: i64, shape_code: i32) {
     ffi {
-        cnative.ac_mark_cursor_shape(handle, shape_code)
+        cnative.at_mark_cursor_shape(handle, shape_code)
     }
 }
 
 pub fn get_cursor_shape(handle: i64) -> i32 {
     return ffi {
-        cnative.ac_get_cursor_shape(handle)
+        cnative.at_get_cursor_shape(handle)
     }
 }
 
@@ -162,7 +162,7 @@ pub fn mark_mouse_enabled(handle: i64, enabled: bool) {
         0
     }
     ffi {
-        cnative.ac_mark_mouse_enabled(handle, flag)
+        cnative.at_mark_mouse_enabled(handle, flag)
     }
 }
 
@@ -173,7 +173,7 @@ pub fn mark_bracketed_paste(handle: i64, enabled: bool) {
         0
     }
     ffi {
-        cnative.ac_mark_bracketed_paste(handle, flag)
+        cnative.at_mark_bracketed_paste(handle, flag)
     }
 }
 
@@ -184,7 +184,7 @@ pub fn mark_focus_events(handle: i64, enabled: bool) {
         0
     }
     ffi {
-        cnative.ac_mark_focus_events(handle, flag)
+        cnative.at_mark_focus_events(handle, flag)
     }
 }
 
@@ -195,15 +195,15 @@ pub fn mark_enhanced_keyboard(handle: i64, enabled: bool) {
         0
     }
     ffi {
-        cnative.ac_mark_enhanced_keyboard(handle, flag)
+        cnative.at_mark_enhanced_keyboard(handle, flag)
     }
 }
 
-pub fn query_size(handle: i64) -> Result<geometry.Size, error.ConsoleError> {
+pub fn query_size(handle: i64) -> Result<geometry.Size, error.TerminalError> {
     let mut cols: i32 = 0
     let mut rows: i32 = 0
     let rc = ffi {
-        cnative.ac_query_size(handle, ffi.addr_of(cols), ffi.addr_of(rows))
+        cnative.at_query_size(handle, ffi.addr_of(cols), ffi.addr_of(rows))
     }
     if rc != 0 {
         return Err(last_error())
@@ -221,11 +221,11 @@ pub fn query_size(handle: i64) -> Result<geometry.Size, error.ConsoleError> {
     return Ok(geometry.size(c, r))
 }
 
-pub fn query_cursor_position(handle: i64) -> Result<geometry.Position, error.ConsoleError> {
+pub fn query_cursor_position(handle: i64) -> Result<geometry.Position, error.TerminalError> {
     let mut col: i32 = 0
     let mut row: i32 = 0
     let rc = ffi {
-        cnative.ac_query_cursor_position(handle, ffi.addr_of(col), ffi.addr_of(row))
+        cnative.at_query_cursor_position(handle, ffi.addr_of(col), ffi.addr_of(row))
     }
     if rc != 0 {
         return Err(last_error())
@@ -243,12 +243,12 @@ pub fn query_cursor_position(handle: i64) -> Result<geometry.Position, error.Con
     return Ok(geometry.position(c, r))
 }
 
-pub fn write_str(handle: i64, text: str) -> Result<(), error.ConsoleError> {
+pub fn write_str(handle: i64, text: str) -> Result<(), error.TerminalError> {
     if text.is_empty() {
         return Ok(())
     }
     let rc = ffi {
-        cnative.ac_buf_append_str(handle, text.as_c_str(), text.len)
+        cnative.at_buf_append_str(handle, text.as_c_str(), text.len)
     }
     if rc != 0 {
         return Err(last_error())
@@ -256,10 +256,10 @@ pub fn write_str(handle: i64, text: str) -> Result<(), error.ConsoleError> {
     return Ok(())
 }
 
-pub fn write_bytes(handle: i64, bytes: [u8]) -> Result<(), error.ConsoleError> {
+pub fn write_bytes(handle: i64, bytes: [u8]) -> Result<(), error.TerminalError> {
     for b in bytes {
         let rc = ffi {
-            cnative.ac_buf_append_byte(handle, b)
+            cnative.at_buf_append_byte(handle, b)
         }
         if rc != 0 {
             return Err(last_error())
@@ -268,9 +268,9 @@ pub fn write_bytes(handle: i64, bytes: [u8]) -> Result<(), error.ConsoleError> {
     return Ok(())
 }
 
-pub fn flush(handle: i64) -> Result<(), error.ConsoleError> {
+pub fn flush(handle: i64) -> Result<(), error.TerminalError> {
     let rc = ffi {
-        cnative.ac_flush(handle)
+        cnative.at_flush(handle)
     }
     if rc != 0 {
         return Err(last_error())
@@ -278,9 +278,9 @@ pub fn flush(handle: i64) -> Result<(), error.ConsoleError> {
     return Ok(())
 }
 
-pub fn read_char(handle: i64) -> Result<str?, error.ConsoleError> {
+pub fn read_char(handle: i64) -> Result<str?, error.TerminalError> {
     let rc = ffi {
-        cnative.ac_read_char(handle)
+        cnative.at_read_char(handle)
     }
     if rc < 0 {
         return Err(last_error())
@@ -289,19 +289,19 @@ pub fn read_char(handle: i64) -> Result<str?, error.ConsoleError> {
         return Ok(none)
     }
     let raw = ffi {
-        cnative.ac_read_result_str()
+        cnative.at_read_result_str()
     } ?? return Ok(none)
     return Ok(Some(ffi.c_str_view(raw).to_owned()))
 }
 
-pub fn read_line(handle: i64, echo_input: bool) -> Result<str?, error.ConsoleError> {
+pub fn read_line(handle: i64, echo_input: bool) -> Result<str?, error.TerminalError> {
     let flag: i32 = if echo_input {
         1
     } else {
         0
     }
     let rc = ffi {
-        cnative.ac_read_line(handle, flag)
+        cnative.at_read_line(handle, flag)
     }
     if rc < 0 {
         return Err(last_error())
@@ -310,18 +310,18 @@ pub fn read_line(handle: i64, echo_input: bool) -> Result<str?, error.ConsoleErr
         return Ok(none)
     }
     let raw = ffi {
-        cnative.ac_read_result_str()
+        cnative.at_read_result_str()
     } ?? return Ok(Some(""))
     return Ok(Some(ffi.c_str_view(raw).to_owned()))
 }
 
 // Phase 2: Input event FFI wrappers
-pub fn feed_input_str(handle: i64, data: str) -> Result<(), error.ConsoleError> {
+pub fn feed_input_str(handle: i64, data: str) -> Result<(), error.TerminalError> {
     if data.is_empty() {
         return Ok(())
     }
     let rc = ffi {
-        cnative.ac_feed_input_str(handle, data.as_c_str(), data.len)
+        cnative.at_feed_input_str(handle, data.as_c_str(), data.len)
     }
     if rc != 0 {
         return Err(last_error())
@@ -329,9 +329,9 @@ pub fn feed_input_str(handle: i64, data: str) -> Result<(), error.ConsoleError> 
     return Ok(())
 }
 
-pub fn poll_event_raw(handle: i64, timeout_ms: i64) -> Result<bool, error.ConsoleError> {
+pub fn poll_event_raw(handle: i64, timeout_ms: i64) -> Result<bool, error.TerminalError> {
     let rc = ffi {
-        cnative.ac_poll_event(handle, timeout_ms)
+        cnative.at_poll_event(handle, timeout_ms)
     }
     if rc < 0 {
         return Err(last_error())
@@ -341,91 +341,91 @@ pub fn poll_event_raw(handle: i64, timeout_ms: i64) -> Result<bool, error.Consol
 
 pub fn ev_kind() -> i32 {
     return ffi {
-        cnative.ac_ev_kind()
+        cnative.at_ev_kind()
     }
 }
 
 pub fn ev_key_code_tag() -> i32 {
     return ffi {
-        cnative.ac_ev_key_code_tag()
+        cnative.at_ev_key_code_tag()
     }
 }
 
 pub fn ev_key_code_arg() -> i32 {
     return ffi {
-        cnative.ac_ev_key_code_arg()
+        cnative.at_ev_key_code_arg()
     }
 }
 
 pub fn ev_key_kind() -> i32 {
     return ffi {
-        cnative.ac_ev_key_kind()
+        cnative.at_ev_key_kind()
     }
 }
 
 pub fn ev_mod_flags() -> i32 {
     return ffi {
-        cnative.ac_ev_mod_flags()
+        cnative.at_ev_mod_flags()
     }
 }
 
 pub fn ev_shift_side() -> i32 {
     return ffi {
-        cnative.ac_ev_shift_side()
+        cnative.at_ev_shift_side()
     }
 }
 
 pub fn ev_ctrl_side() -> i32 {
     return ffi {
-        cnative.ac_ev_ctrl_side()
+        cnative.at_ev_ctrl_side()
     }
 }
 
 pub fn ev_alt_side() -> i32 {
     return ffi {
-        cnative.ac_ev_alt_side()
+        cnative.at_ev_alt_side()
     }
 }
 
 pub fn ev_meta_side() -> i32 {
     return ffi {
-        cnative.ac_ev_meta_side()
+        cnative.at_ev_meta_side()
     }
 }
 
 pub fn ev_mouse_kind() -> i32 {
     return ffi {
-        cnative.ac_ev_mouse_kind()
+        cnative.at_ev_mouse_kind()
     }
 }
 
 pub fn ev_mouse_button() -> i32 {
     return ffi {
-        cnative.ac_ev_mouse_button()
+        cnative.at_ev_mouse_button()
     }
 }
 
 pub fn ev_col() -> i32 {
     return ffi {
-        cnative.ac_ev_col()
+        cnative.at_ev_col()
     }
 }
 
 pub fn ev_row() -> i32 {
     return ffi {
-        cnative.ac_ev_row()
+        cnative.at_ev_row()
     }
 }
 
 pub fn ev_click_count() -> i32 {
     return ffi {
-        cnative.ac_ev_click_count()
+        cnative.at_ev_click_count()
     }
 }
 
 pub fn ev_text() -> str {
     let raw = ffi {
-        cnative.ac_ev_text()
+        cnative.at_ev_text()
     } ?? return ""
     return ffi.c_str_view(raw).to_owned()
 }
@@ -433,44 +433,44 @@ pub fn ev_text() -> str {
 // Phase 2: Clipboard & Base64 FFI wrappers
 pub fn clipboard_backend_code() -> i32 {
     return ffi {
-        cnative.ac_clipboard_backend()
+        cnative.at_clipboard_backend()
     }
 }
 
 pub fn clipboard_can_read() -> bool {
     return ffi {
-        cnative.ac_clipboard_can_read()
+        cnative.at_clipboard_can_read()
     } != 0
 }
 
 pub fn clipboard_can_write() -> bool {
     return ffi {
-        cnative.ac_clipboard_can_write()
+        cnative.at_clipboard_can_write()
     } != 0
 }
 
 pub fn clipboard_supports_primary() -> bool {
     return ffi {
-        cnative.ac_clipboard_supports_primary()
+        cnative.at_clipboard_supports_primary()
     } != 0
 }
 
-pub fn clipboard_get(target_code: i32) -> Result<str, error.ConsoleError> {
+pub fn clipboard_get(target_code: i32) -> Result<str, error.TerminalError> {
     let rc = ffi {
-        cnative.ac_clipboard_get(target_code)
+        cnative.at_clipboard_get(target_code)
     }
     if rc != 0 {
         return Err(last_error())
     }
     let raw = ffi {
-        cnative.ac_clipboard_result_str()
+        cnative.at_clipboard_result_str()
     } ?? return Ok("")
     return Ok(ffi.c_str_view(raw).to_owned())
 }
 
-pub fn clipboard_set(text: str, target_code: i32) -> Result<(), error.ConsoleError> {
+pub fn clipboard_set(text: str, target_code: i32) -> Result<(), error.TerminalError> {
     let rc = ffi {
-        cnative.ac_clipboard_set(text.as_c_str(), text.len, target_code)
+        cnative.at_clipboard_set(text.as_c_str(), text.len, target_code)
     }
     if rc != 0 {
         return Err(last_error())
@@ -478,9 +478,9 @@ pub fn clipboard_set(text: str, target_code: i32) -> Result<(), error.ConsoleErr
     return Ok(())
 }
 
-pub fn clipboard_clear(target_code: i32) -> Result<(), error.ConsoleError> {
+pub fn clipboard_clear(target_code: i32) -> Result<(), error.TerminalError> {
     let rc = ffi {
-        cnative.ac_clipboard_clear(target_code)
+        cnative.at_clipboard_clear(target_code)
     }
     if rc != 0 {
         return Err(last_error())
@@ -488,41 +488,41 @@ pub fn clipboard_clear(target_code: i32) -> Result<(), error.ConsoleError> {
     return Ok(())
 }
 
-pub fn clipboard_get_osc52(handle: i64, timeout_ms: i64, target_code: i32) -> Result<str, error.ConsoleError> {
+pub fn clipboard_get_osc52(handle: i64, timeout_ms: i64, target_code: i32) -> Result<str, error.TerminalError> {
     let rc = ffi {
-        cnative.ac_clipboard_get_osc52(handle, timeout_ms, target_code)
+        cnative.at_clipboard_get_osc52(handle, timeout_ms, target_code)
     }
     if rc != 0 {
         return Err(last_error())
     }
     let raw = ffi {
-        cnative.ac_clipboard_result_str()
+        cnative.at_clipboard_result_str()
     } ?? return Ok("")
     return Ok(ffi.c_str_view(raw).to_owned())
 }
 
-pub fn base64_encode(text: str) -> Result<str, error.ConsoleError> {
+pub fn base64_encode(text: str) -> Result<str, error.TerminalError> {
     let rc = ffi {
-        cnative.ac_base64_encode(text.as_c_str(), text.len)
+        cnative.at_base64_encode(text.as_c_str(), text.len)
     }
     if rc != 0 {
         return Err(last_error())
     }
     let raw = ffi {
-        cnative.ac_clipboard_result_str()
+        cnative.at_clipboard_result_str()
     } ?? return Ok("")
     return Ok(ffi.c_str_view(raw).to_owned())
 }
 
-pub fn base64_decode(b64: str) -> Result<str, error.ConsoleError> {
+pub fn base64_decode(b64: str) -> Result<str, error.TerminalError> {
     let rc = ffi {
-        cnative.ac_base64_decode(b64.as_c_str(), b64.len)
+        cnative.at_base64_decode(b64.as_c_str(), b64.len)
     }
     if rc != 0 {
         return Err(last_error())
     }
     let raw = ffi {
-        cnative.ac_clipboard_result_str()
+        cnative.at_clipboard_result_str()
     } ?? return Ok("")
     return Ok(ffi.c_str_view(raw).to_owned())
 }

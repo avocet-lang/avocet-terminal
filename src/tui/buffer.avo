@@ -598,7 +598,7 @@ fn encode_diff_ansi(diffs: [CellDiff]) -> str {
     return parts.join("")
 }
 
-pub fn render_diff(term: mut terminal.Terminal, diffs: [CellDiff]) -> Result<(), error.ConsoleError> {
+pub fn render_diff(term: mut terminal.Terminal, diffs: [CellDiff]) -> Result<(), error.TerminalError> {
     if diffs.is_empty() {
         return Ok(())
     }
@@ -612,7 +612,7 @@ pub fn render_diff(term: mut terminal.Terminal, diffs: [CellDiff]) -> Result<(),
     return terminal.flush(term)
 }
 
-pub fn render_full(term: mut terminal.Terminal, buf: Buffer) -> Result<(), error.ConsoleError> {
+pub fn render_full(term: mut terminal.Terminal, buf: Buffer) -> Result<(), error.TerminalError> {
     let mut all: [CellDiff] = []
     let area = buf.area
     let mut r = area.y

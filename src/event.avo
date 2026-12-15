@@ -332,7 +332,7 @@ fn decode_last_event() -> Event {
 }
 
 // Synchronous & asynchronous event reading
-pub fn read(term: mut terminal.Terminal) -> Result<Event, error.ConsoleError> {
+pub fn read(term: mut terminal.Terminal) -> Result<Event, error.TerminalError> {
     let handle = terminal.handle_id(term)
     let ready = native.poll_event_raw(handle, -1)?
     if not ready {
@@ -341,11 +341,11 @@ pub fn read(term: mut terminal.Terminal) -> Result<Event, error.ConsoleError> {
     return Ok(decode_last_event())
 }
 
-pub fn try_read(term: mut terminal.Terminal) -> Result<Event?, error.ConsoleError> {
+pub fn try_read(term: mut terminal.Terminal) -> Result<Event?, error.TerminalError> {
     return poll(term, 0)
 }
 
-pub fn poll(term: mut terminal.Terminal, timeout_ms: i64) -> Result<Event?, error.ConsoleError>
+pub fn poll(term: mut terminal.Terminal, timeout_ms: i64) -> Result<Event?, error.TerminalError>
     requires timeout_ms >= 0
 {
     let handle = terminal.handle_id(term)
@@ -360,10 +360,10 @@ pub fn poll(term: mut terminal.Terminal, timeout_ms: i64) -> Result<Event?, erro
 // lowering rejects `mut` parameters, `Result<Option<T>, E>`, and FFI/package calls (`E4017`).
 // Callers in `task.scope` can pair non-blocking `try_read` / short-timeout `poll` with
 // `task.sleep_ms` and `task.is_cancelled` until native async frames support FFI calls.
-pub extern async fn poll_async(term: mut terminal.Terminal, timeout_ms: i64) -> Result<Event?, error.ConsoleError>
+pub extern async fn poll_async(term: mut terminal.Terminal, timeout_ms: i64) -> Result<Event?, error.TerminalError>
     requires timeout_ms >= 0
 
-pub extern async fn read_async(term: mut terminal.Terminal) -> Result<Event, error.ConsoleError>
+pub extern async fn read_async(term: mut terminal.Terminal) -> Result<Event, error.TerminalError>
 
 test "event parser covers ANSI, Kitty left/right modifiers, SGR mouse, focus, and paste" {
     let mut term = match terminal.open() {

@@ -51,33 +51,33 @@ pub fn capabilities() -> ClipboardCapabilities {
     return ClipboardCapabilities { backend: decode_backend(native.clipboard_backend_code()), can_read: native.clipboard_can_read(), can_write: native.clipboard_can_write(), supports_primary: native.clipboard_supports_primary() }
 }
 
-pub fn get_text(target: ClipboardTarget = ClipboardTarget.Clipboard) -> Result<str, error.ConsoleError> {
+pub fn get_text(target: ClipboardTarget = ClipboardTarget.Clipboard) -> Result<str, error.TerminalError> {
     return native.clipboard_get(target_code(target))
 }
 
-pub fn set_text(text: str, target: ClipboardTarget = ClipboardTarget.Clipboard) -> Result<(), error.ConsoleError> {
+pub fn set_text(text: str, target: ClipboardTarget = ClipboardTarget.Clipboard) -> Result<(), error.TerminalError> {
     return native.clipboard_set(text, target_code(target))
 }
 
-pub fn clear(target: ClipboardTarget = ClipboardTarget.Clipboard) -> Result<(), error.ConsoleError> {
+pub fn clear(target: ClipboardTarget = ClipboardTarget.Clipboard) -> Result<(), error.TerminalError> {
     return native.clipboard_clear(target_code(target))
 }
 
-pub fn get_text_osc52(term: mut terminal.Terminal, timeout_ms: i64 = 500, target: ClipboardTarget = ClipboardTarget.Clipboard) -> Result<str, error.ConsoleError>
+pub fn get_text_osc52(term: mut terminal.Terminal, timeout_ms: i64 = 500, target: ClipboardTarget = ClipboardTarget.Clipboard) -> Result<str, error.TerminalError>
     requires timeout_ms >= 0
 {
     terminal.flush(term)?
     return native.clipboard_get_osc52(terminal.handle_id(term), timeout_ms, target_code(target))
 }
 
-pub fn set_text_osc52(term: mut terminal.Terminal, text: str, target: ClipboardTarget = ClipboardTarget.Clipboard) -> Result<(), error.ConsoleError> {
+pub fn set_text_osc52(term: mut terminal.Terminal, text: str, target: ClipboardTarget = ClipboardTarget.Clipboard) -> Result<(), error.TerminalError> {
     let encoded = native.base64_encode(text)?
     let sel = target_osc52_selector(target)
     terminal.write_text(term, "\u{1B}]52;{sel};{encoded}\u{7}")?
     return terminal.flush(term)
 }
 
-fn format_osc52_write(text: str, target: ClipboardTarget) -> Result<str, error.ConsoleError> {
+fn format_osc52_write(text: str, target: ClipboardTarget) -> Result<str, error.TerminalError> {
     let encoded = native.base64_encode(text)?
     let sel = target_osc52_selector(target)
     return Ok("\u{1B}]52;{sel};{encoded}\u{7}")

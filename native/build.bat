@@ -13,7 +13,9 @@ if %ERRORLEVEL%==0 (
 
 where gcc >nul 2>nul
 if %ERRORLEVEL%==0 (
-    gcc -std=c11 -O2 -Wall -Wextra -Werror -shared -I"%ROOT_DIR%\native" "%ROOT_DIR%\native\avocet_terminal_native.c" -o "%OUT_DIR%\avocet_terminal_native.dll" -lkernel32 -luser32
+    gcc -std=c11 -O2 -Wall -Wextra -Werror -shared -I"%ROOT_DIR%\native" "%ROOT_DIR%\native\avocet_terminal_native.c" ^
+        -o "%OUT_DIR%\avocet_terminal_native.dll" ^
+        -Xlinker --out-implib -Xlinker "%OUT_DIR%\avocet_terminal_native.lib" -lkernel32 -luser32
     exit /b %ERRORLEVEL%
 )
 

@@ -313,7 +313,7 @@ fn map_event(state: AppState, ev: event.Event) -> Msg? {
     }
 }
 
-fn run_tui() -> Result<(), error.ConsoleError> {
+fn run_tui() -> Result<(), error.TerminalError> {
     let mut sess = app.begin(app.AppConfig { tick_rate_ms: 33 })?
     defer app.end(sess)
 
