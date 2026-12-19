@@ -1,5 +1,5 @@
 [package]
-name = "avocet-terminal-showcase"
+name = "terminal-showcase"
 version = "0.1.0"
 edition = "2026"
 

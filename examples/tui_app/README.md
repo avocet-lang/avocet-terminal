@@ -1,4 +1,4 @@
-# avocet-terminal MVU TUI Example (Phase 4)
+# terminal MVU TUI Example (Phase 4)
 
 `terminal.tui.widget`과 `terminal.tui.app.Session`을 사용하여 선언적 MVU 패턴으로 작성한 고수준 TUI 작업 관리자 예제입니다.
 

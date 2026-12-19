@@ -1,5 +1,5 @@
 [package]
-name = "avocet-terminal-tui-app"
+name = "terminal-tui-app"
 version = "0.1.0"
 edition = "2026"
 

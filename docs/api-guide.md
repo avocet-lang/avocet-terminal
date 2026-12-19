@@ -1,6 +1,6 @@
-# avocet-terminal API 사용자 설명서
+# terminal API 사용자 설명서
 
-`avocet-terminal`은 Avocet 언어 환경에서 **Linux**와 **Windows**를 모두 지원하는 크로스 플랫폼 고급 터미널 입출력 및 고수준 TUI 프레임워크 라이브러리입니다.\
+`terminal`은 Avocet 언어 환경에서 **Linux**와 **Windows**를 모두 지원하는 크로스 플랫폼 고급 터미널 입출력 및 고수준 TUI 프레임워크 라이브러리입니다.\
 이 문서는 패키지 설치부터 저수준 터미널 제어, 입력 이벤트·클립보드, 레이아웃·더블 버퍼링, 선언적 위젯과 MVU 앱 런타임까지 모든 공개 API의 사용법을 설명합니다.
 
 ---
@@ -9,7 +9,7 @@
 
 ### 1.1. 네이티브 C 심 빌드 및 의존성 추가
 
-`avocet-terminal`은 `Avocet.toml`의 `[native]` 설정을 통해 네이티브 C 심 라이브러리를 전이적으로 링크합니다. 먼저 `avocet-terminal` 저장소에서 플랫폼별 공유 라이브러리를 빌드하세요.
+`terminal`은 `Avocet.toml`의 `[native]` 설정을 통해 네이티브 C 심 라이브러리를 전이적으로 링크합니다. 먼저 `terminal` 저장소에서 플랫폼별 공유 라이브러리를 빌드하세요.
 
 ```bash
 # Linux
@@ -28,7 +28,7 @@ version = "0.1.0"
 edition = "2026"
 
 [dependencies]
-avocet-terminal = { path = "../avocet-terminal" }
+terminal = { path = "../terminal" }
 ```
 
 ### 1.2. 모듈 임포트 규칙

@@ -1,4 +1,4 @@
-# avocet-terminal
+# terminal
 
 Avocet 언어 환경에서 Windows와 Linux를 모두 지원하는 크로스 플랫폼 고급 터미널 입출력(Terminal I/O) 및 고수준 TUI(Terminal User Interface) 프레임워크 라이브러리
 
@@ -13,7 +13,7 @@ Avocet 언어 환경에서 Windows와 Linux를 모두 지원하는 크로스 플
 
 Avocet 표준 라이브러리(`std.io`)는 기본적인 표준 입출력(`print`, `println`, `eprint`, `read_line`) 기능을 제공합니다. 그러나 대화형 CLI 도구, 터미널 대시보드, 텍스트 편집기, 시스템 모니터와 같은 풍부한 콘솔 애플리케이션을 개발하려면 원시(Raw) 터미널 제어, 정밀한 커서·화면 조작, 색상과 텍스트 스타일, 키보드·마우스 이벤트 처리, 클립보드 연동, 그리고 이를 조합할 수 있는 고수준 UI 프레임워크가 필요합니다.
 
-`avocet-terminal`은 다음 목표를 달성하기 위해 개발됩니다.
+`terminal`은 다음 목표를 달성하기 위해 개발됩니다.
 
 1. **크로스 플랫폼 일관성**: Windows와 Linux의 서로 다른 콘솔/터미널 인터페이스를 추상화하여, 동일한 Avocet 코드로 양쪽 운영체제에서 일관되게 동작하는 API를 제공합니다.
 2. **저수준 제어부터 고수준 TUI까지 계층적 지원**: 단일 명령으로 터미널 색상이나 커서를 제어하는 경량 사용 사례부터, 더블 버퍼링·레이아웃·위젯·상태 관리를 갖춘 완성형 TUI 애플리케이션까지 단계적으로 확장 가능한 구조를 제공합니다.
@@ -34,7 +34,7 @@ Avocet 표준 라이브러리(`std.io`)는 기본적인 표준 입출력(`print`
 
 ## 3. 프로젝트 범위 (Scope)
 
-`avocet-terminal`은 저수준 터미널 추상화 계층에서 고수준 TUI 프레임워크 계층까지 다음 4개 영역을 포함합니다.
+`terminal`은 저수준 터미널 추상화 계층에서 고수준 TUI 프레임워크 계층까지 다음 4개 영역을 포함합니다.
 
 ### 3.1. 저수준 터미널 제어 및 세션 관리 (Terminal Core)
 
@@ -111,7 +111,7 @@ Avocet 표준 라이브러리(`std.io`)는 기본적인 표준 입출력(`print`
 
 ## 5. Avocet 언어 설계 원칙 반영
 
-`avocet-terminal`은 [Avocet 언어 명세](docs/avocet-spec.md)의 관용구와 제약 사항을 준수하여 설계합니다.
+`terminal`은 [Avocet 언어 명세](docs/avocet-spec.md)의 관용구와 제약 사항을 준수하여 설계합니다.
 
 - **안전한 터미널 복원 (`defer`)**: 예외가 없는 언어 환경에서 `?` 에러 전파나 조기 `return`이 발생하더라도 `defer`를 통해 Raw 모드 해제, 대체 화면 종료, 마우스 캡처 해제, 커서 표시 복원이 항상 보장되도록 설계합니다.
 - **명시적 에러 모델 (`Result<T, TerminalError>`)**: TTY 부재, 권한 부족, 인코딩 오류, 클립보드 접근 실패 등 모든 실패 가능 연산은 `Result`와 소진형 `match`로 처리합니다.
@@ -147,7 +147,7 @@ fn run_demo() -> Result<(), error.TerminalError> {
     cursor.move_to(term, 2, 1)?
     terminal.write_styled(
         term,
-        "avocet-terminal ({sz.cols}x{sz.rows}) — 'q' 또는 Esc로 종료",
+        "terminal ({sz.cols}x{sz.rows}) — 'q' 또는 Esc로 종료",
         style.bold(style.bg(style.fg(style.default_style(), style.Color.Rgb(80, 220, 160)), style.Color.Black))
     )?
     terminal.flush(term)?
@@ -236,7 +236,7 @@ fn view(state: State) -> ui.Node<Msg> {
 공개 서브모듈은 `Avocet.toml`의 `[package].exports`를 통해 노출할 예정입니다.
 
 ```text
-avocet-terminal/
+terminal/
 ├── Avocet.toml              # 패키지 매니페스트 및 [native] 플랫폼 C 설정
 ├── LICENSE                  # Apache License 2.0 전문
 ├── README.md                # 프로젝트 목적 및 범위 문서
@@ -318,7 +318,7 @@ avocet doc            # 공개 API 문서 생성
 이 프로젝트는 **Apache License, Version 2.0**을 따릅니다.
 
 ```text
-Copyright 2026 avocet-terminal contributors
+Copyright 2026 terminal contributors
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.

@@ -4,15 +4,15 @@
 lockfile_version = 1
 
 [[package]]
-name = "avocet-terminal-showcase"
-version = "0.1.0"
-source = "path:."
-checksum = "sha256:4734ed78a6be2d0b0587aff316836d62b67ee78cf64f1e115b801cd1d17ccc77"
-dependencies = ["terminal"]
-
-[[package]]
 name = "terminal"
 version = "0.1.0"
 source = "path:../.."
-checksum = "sha256:dfcce6e49036b935921a3769ed02e212e83da10979872945e82449613ddb3928"
+checksum = "sha256:4a8050d3c88b6570224a1c757a9fe8d455221f71bbda6a809ead11e8a0f6af6a"
 dependencies = []
+
+[[package]]
+name = "terminal-showcase"
+version = "0.1.0"
+source = "path:."
+checksum = "sha256:35c3f90245f484adbc810801bb3f28cdb077186ccbf35654f71f317cc7a6d2d0"
+dependencies = ["terminal"]
