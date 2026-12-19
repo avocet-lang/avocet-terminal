@@ -1,13 +1,13 @@
 // Interactive showcase for avocet-terminal Phase 1-3 features.
-use avocet_terminal.clipboard as clipboard
-use avocet_terminal.cursor as cursor
-use avocet_terminal.error as error
-use avocet_terminal.event as event
-use avocet_terminal.geometry as geometry
-use avocet_terminal.style as style
-use avocet_terminal.terminal as terminal
-use avocet_terminal.tui.buffer as buffer
-use avocet_terminal.tui.layout as layout
+use terminal.clipboard as clipboard
+use terminal.cursor as cursor
+use terminal.error as error
+use terminal.event as event
+use terminal.geometry as geometry
+use terminal.style as style
+use terminal.terminal as terminal
+use terminal.tui.buffer as buffer
+use terminal.tui.layout as layout
 
 struct ShowcaseState {
     active_tab: i64 = 0

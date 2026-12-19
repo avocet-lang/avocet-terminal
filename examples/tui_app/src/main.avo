@@ -1,12 +1,12 @@
 // Declarative MVU TUI example showcasing Phase 4 widgets, focus, and app.Session runtime.
-use avocet_terminal.error as error
-use avocet_terminal.event as event
-use avocet_terminal.geometry as geometry
-use avocet_terminal.style as style
-use avocet_terminal.tui.app as app
-use avocet_terminal.tui.buffer as buffer
-use avocet_terminal.tui.layout as layout
-use avocet_terminal.tui.widget as ui
+use terminal.error as error
+use terminal.event as event
+use terminal.geometry as geometry
+use terminal.style as style
+use terminal.tui.app as app
+use terminal.tui.buffer as buffer
+use terminal.tui.layout as layout
+use terminal.tui.widget as ui
 
 struct TaskItem {
     title: str

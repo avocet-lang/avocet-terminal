@@ -1,5 +1,5 @@
 // Internal FFI wrapper over the cross-platform C shim (Linux POSIX & Windows Win32).
-use c "avocet_terminal_native.h" as cnative
+use c "terminal_native.h" as cnative
 use error
 use geometry
 

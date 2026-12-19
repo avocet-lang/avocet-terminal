@@ -128,11 +128,11 @@ Avocet 표준 라이브러리(`std.io`)는 기본적인 표준 입출력(`print`
 ### 6.1. 저수준 터미널 제어
 
 ```avocet
-use avocet_terminal.cursor as cursor
-use avocet_terminal.error as error
-use avocet_terminal.event as event
-use avocet_terminal.style as style
-use avocet_terminal.terminal as terminal
+use terminal.cursor as cursor
+use terminal.error as error
+use terminal.event as event
+use terminal.style as style
+use terminal.terminal as terminal
 
 fn run_demo() -> Result<(), error.TerminalError> {
     let mut term = terminal.enter_raw()?
@@ -193,8 +193,8 @@ pub fn main() -> i32 {
 ### 6.2. 고수준 TUI 프레임워크 (MVU 스타일)
 
 ```avocet
-use avocet_terminal.tui.app as app
-use avocet_terminal.tui.widget as ui
+use terminal.tui.app as app
+use terminal.tui.widget as ui
 
 struct State {
     count: i64 = 0
@@ -243,8 +243,8 @@ avocet-terminal/
 ├── docs/
 │   └── avocet-spec.md       # Avocet 언어 명세
 ├── native/
-│   ├── avocet_terminal_native.h  # 크로스 플랫폼 C 심 헤더
-│   ├── avocet_terminal_native.c  # Linux(POSIX) / Windows(Win32) 네이티브 구현
+│   ├── terminal_native.h  # 크로스 플랫폼 C 심 헤더
+│   ├── terminal_native.c  # Linux(POSIX) / Windows(Win32) 네이티브 구현
 │   ├── build.sh             # Linux 공유 라이브러리 빌드 스크립트
 │   └── build.bat            # Windows DLL 빌드 스크립트
 └── src/
@@ -348,7 +348,7 @@ limitations under the License.
   - **원인**: 현재 Avocet 네이티브 백엔드가 복합 힙 타입(`Buffer`, `Frame`, `Node<Msg>`)을 인자·반환값으로 갖는 함수값(`fn(...) -> ...`) 전달을 지원하지 않습니다(`E4017`).
   - **현재 사용 방식**: 네이티브 컴파일에서 완전히 동작하는 세션 기반 MVU·즉시 모드 API(`tui.app.begin`, `defer tui.app.end`, `render_tree`, `render_frame`, `next_event`, `dispatch_click`)를 사용합니다([examples/tui_app](examples/tui_app/src/main.avo) 참고).
 - **내부 플랫폼별 백엔드 파일** (`src/backend/linux.avo`, `src/backend/windows.avo`)
-  - **원인**: Avocet C FFI 제약(가변 인자, 값 전달 C 구조체, `[u8]` 직접 전달 미지원)으로 인해 실제 OS 바인딩은 [native/avocet_terminal_native.c](native/avocet_terminal_native.c)와 [src/backend/native.avo](src/backend/native.avo)로 단일 통합 구현되었으며, `linux.avo`·`windows.avo`는 내부 골격(`extern`)으로 유지됩니다.
+  - **원인**: Avocet C FFI 제약(가변 인자, 값 전달 C 구조체, `[u8]` 직접 전달 미지원)으로 인해 실제 OS 바인딩은 [native/terminal_native.c](native/terminal_native.c)와 [src/backend/native.avo](src/backend/native.avo)로 단일 통합 구현되었으며, `linux.avo`·`windows.avo`는 내부 골격(`extern`)으로 유지됩니다.
 
 ### 11.2. 환경 제약으로 미검증된 항목
 
